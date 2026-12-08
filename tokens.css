@@ -62,3 +62,6 @@ html { font-synthesis-weight: none; } /* never fake a heavier weight */
 /* Page header: every page in the series puts its title in the same place at the same size. */
 .top { padding: 32px max(2vw, 16px) var(--gap); }
 .top h1 { font-size: clamp(30px, 3vw, 40px); line-height: 1; letter-spacing: -.03em; margin: 0; font-weight: 600; }
+
+/* The hidden attribute always wins over component display rules (e.g. .btn{display:inline-flex}). */
+[hidden] { display: none !important; }

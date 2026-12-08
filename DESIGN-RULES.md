@@ -1,8 +1,5 @@
 # Design rules
 
-Rules for designing applications. Every tool in this repo follows them, and so should anything else built for me.
-Tokens live in [`tokens.css`](tokens.css); reference implementations are linked per rule.
-
 ## 1. Dropdowns
 
 - **Always build a custom dropdown.** Never ship the browser's native `<select>` look. Style it from the tokens: borderless button, 8px radius, medium-weight (500) label, a borderless floating list (soft shadow only, no outline) with 4px inner padding, the active row in solid `--selected` (black) with `--selected-text`, and a check mark on the chosen option. Keyboard must work: ↑/↓, Home/End, Enter/Space to pick, Esc to close, click outside to close.
