@@ -65,6 +65,14 @@ nav{position:sticky;top:var(--gap);display:grid;gap:4px;background:var(--gray-se
 .cf-sel button:hover{background:var(--gray-el-bg-hover)}
 .cf-sel i{display:block;width:12px;height:20px;border-radius:3px}
 .cf-foot{display:flex;justify-content:flex-end;margin-top:-6px}
+.sg{width:280px}
+.sg input[type=text],.sg textarea{font:13px/1.4 var(--font-sans);letter-spacing:var(--tracking);color:var(--ink);background:var(--gray-el-bg);border:0;border-radius:6px;padding:7px 9px;width:100%;resize:vertical}
+.sg em{font-style:normal;opacity:.7}
+.sg-msg{margin:0;font-size:12px;color:var(--mute)}
+.sg-msg:empty{display:none}
+.sg-msg.ok{color:var(--green-text)}
+.sg-msg.bad{color:var(--red-text)}
+.sg .cf-foot{margin-top:0}
 .rng{position:relative;display:block;height:20px;border-radius:6px;background:var(--gray-el-bg-hover)}
 .rng::before{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(20px + var(--p,.5) * (100% - 20px));border-radius:6px;background:var(--gray-border-hover)}
 .rng input{-webkit-appearance:none;appearance:none;position:relative;display:block;width:100%;height:20px;margin:0;padding:0 3px;border-radius:6px;background:transparent;cursor:pointer}
@@ -169,6 +177,16 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
         <span class="toast" id="toast" role="status" aria-live="polite"></span>
         <button class="btn quiet" id="clearAll" type="button" hidden>Clear</button>
         <button class="btn quiet sm" id="undo" type="button" hidden>Undo</button>
+        <div class="dd" id="suggestDD" hidden>
+          <button class="dd-btn" id="suggestBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="suggestPanel">Suggest a site</button>
+          <form class="cpanel sg" id="suggestPanel" role="dialog" aria-label="Suggest a site" hidden novalidate>
+            <label class="cf-row"><span>Website</span><input type="text" id="sgUrl" placeholder="example.com" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="200"></label>
+            <label class="cf-row"><span>Why it’s good <em>(optional)</em></span><textarea id="sgNote" maxlength="500" rows="3"></textarea></label>
+            <input type="checkbox" name="botcheck" id="sgBot" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
+            <p class="sg-msg" id="sgMsg" role="status" aria-live="polite"></p>
+            <div class="cf-foot"><button class="btn pri" type="submit" id="sgSend">Send</button></div>
+          </form>
+        </div>
         <div class="dd" id="colorDD">
           <button class="dd-btn" id="colorBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="colorPanel"><span class="cf-chips" id="colorChips"></span><span id="colorLabel">Colours</span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <div class="cpanel" id="colorPanel" role="dialog" aria-label="Filter by colour" hidden>
@@ -246,7 +264,7 @@ const SAMPLES = [
   {url: 'https://www.etched.com', name: 'Etched', tags: ['hardware', 'dark', 'photography', 'sans-serif', 'mono'], note: 'AI chips: a full-bleed render looking up into a server rack of black cabling, under a monospace announcement bar.', colors: ['#070707', '#1d1d1e', '#2d2d2f', '#424143', '#ededed', '#ffffff'], shot: 'shots/etched.com.webp', fonts: [{name: 'Söhne', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Söhne Mono', role: 'Announcements', cls: 'mono'}], weights: [400, 500, 600, 700]},
   {url: 'https://terac.com', name: 'Terac', tags: ['experts', 'sans-serif', 'mono'], note: 'Expert network: a saturated electric-blue page with a lanyard ID badge dropping in above the headline.', colors: ['#0a06ff', '#7876f7', '#fafafb', '#ffffff', '#000000'], shot: 'shots/terac.com.webp', fonts: [{name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Geist Mono', role: 'Labels', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}, {name: 'Caveat', role: 'Handwritten notes', cls: 'display', gf: 'Caveat:wght@400..700'}], weights: [400, 500, 600, 700]},
   {url: 'https://exa.ai', name: 'Exa', tags: ['developer', 'serif', 'sans-serif', 'mono'], note: 'Search API: a deep ultramarine field with faint floating document icons, a serif headline and a product search box.', colors: ['#1818eb', '#0e13c7', '#00046a', '#7375e9', '#ffffff', '#1d1c1a'], shot: 'shots/exa.ai.webp', fonts: [{name: 'Martina Plantijn', role: 'Headlines', cls: 'serif'}, {name: 'ABC Diatype', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Paper Mono', role: 'Labels', cls: 'mono'}], weights: [300, 400, 500, 600]},
-  {url: 'https://www.plasma.ai', name: 'Plasma', tags: ['ai', 'dark', 'minimal', 'sans-serif', 'mono'], note: 'AI lab: pure black with a light white grotesk headline and a field of small white dots rising from below.', colors: ['#000000', '#1a1a1a', '#878787', '#ececec', '#ffffff'], shot: 'shots/plasma.ai.webp', fonts: [{name: 'Neue Haas Grotesk Display', role: 'Headlines', cls: 'sans-serif'}, {name: 'Neue Haas Grotesk Text', role: 'Text', cls: 'sans-serif'}, {name: 'IBM Plex Mono', role: 'Labels', cls: 'mono', gf: 'IBM+Plex+Mono:wght@100..700'}], weights: [300, 400, 450, 500, 700]},
+  {url: 'https://www.plasma.ai', name: 'Plasma', tags: ['ai', 'dark', 'minimal', 'ascii', 'sans-serif', 'mono'], note: 'AI lab: pure black with a light white grotesk headline and a field of small white dots rising from below.', colors: ['#000000', '#1a1a1a', '#878787', '#ececec', '#ffffff'], shot: 'shots/plasma.ai.webp', fonts: [{name: 'Neue Haas Grotesk Display', role: 'Headlines', cls: 'sans-serif'}, {name: 'Neue Haas Grotesk Text', role: 'Text', cls: 'sans-serif'}, {name: 'IBM Plex Mono', role: 'Labels', cls: 'mono', gf: 'IBM+Plex+Mono:wght@100..700'}], weights: [300, 400, 450, 500, 700]},
   {url: 'https://github.com', name: 'GitHub', tags: ['developer', 'product', 'illustration', 'sans-serif', 'mono'], note: 'Developer platform: a centred headline with an email sign-up, and the mascot peeking over a strip of product UI.', colors: ['#ffffff', '#f2f4f1', '#1f2328', '#59636e', '#398638', '#0550ae'], shot: 'shots/github.com.webp', fonts: [{name: 'Mona Sans', role: 'Text & UI', cls: 'sans-serif', gf: 'Mona+Sans:wght@200..900'}, {name: 'Mona Sans Mono', role: 'Code', cls: 'mono'}], weights: [400, 440, 480, 500, 600]},
   {url: 'https://cognition.com', name: 'Cognition', tags: ['ai', 'editorial', 'serif', 'sans-serif', 'mono'], note: 'AI lab: one editorial column of serif text on warm off-white, a tiny side index, and a grid of customer logos.', colors: ['#f7f6f5', '#edeceb', '#bfbfbf', '#626870', '#191919', '#b9a07a'], shot: 'shots/cognition.com.webp', fonts: [{name: 'STK Bureau Serif', role: 'Headlines & text', cls: 'serif'}, {name: 'NB International', role: 'UI', cls: 'sans-serif'}, {name: 'Geist Mono', role: 'Labels', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [400, 500, 600, 700]},
   {url: 'https://rogo.com', name: 'Rogo', tags: ['finance', 'serif', 'sans-serif'], note: 'Finance AI: a deep green field with a fine dot grid and a large serif headline.', colors: ['#10372b', '#164033', '#1d4739', '#899f98', '#f5f4f2', '#ffffff'], shot: 'shots/rogo.com.webp', fonts: [{name: 'ABC Arizona Mix', role: 'Headlines', cls: 'serif'}, {name: 'ABC Diatype', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Inter', role: 'Product UI', cls: 'sans-serif', gf: 'Inter:wght@100..900'}], weights: [360, 380, 400, 480, 500]},
@@ -516,6 +534,44 @@ function menu(wrapId, btnId, listId, onPick, selected) {
   addEventListener('cf-reset', showSel);
 }
 $('clearAll').addEventListener('click', () => { tagSel.clear(); CF.sel = []; $('q').value = ''; window.dispatchEvent(new Event('cf-reset')); render(); });
+// Anonymous suggestions via Web3Forms. The access key is public by design: it only lets this page send to
+// the inbox set up at web3forms.com, and the email address itself never appears here. Empty key = feature hidden.
+const WEB3FORMS_KEY = '3dc727ab-ecbc-4beb-a04c-32ff14ff3846';
+{
+  const wrap = $('suggestDD'), btn = $('suggestBtn'), panel = $('suggestPanel'), msg = $('sgMsg'), send = $('sgSend');
+  wrap.hidden = !WEB3FORMS_KEY;
+  const say = (t, cls) => { msg.textContent = t; msg.className = 'sg-msg' + (cls ? ' ' + cls : ''); };
+  const show = () => { panel.hidden = false; wrap.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); $('sgUrl').focus(); };
+  const hide = () => { panel.hidden = true; delete wrap.dataset.open; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', () => panel.hidden ? show() : hide());
+  document.addEventListener('pointerdown', e => { if (!panel.hidden && !wrap.contains(e.target)) hide(); });
+  panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); hide(); btn.focus(); } });
+  // Light rate limit in this browser: one send per 30 seconds, ten per day.
+  const LOG = 'webby-suggest-log';
+  const recent = () => { try { return JSON.parse(localStorage.getItem(LOG) || '[]').filter(t => Date.now() - t < 864e5); } catch (e) { return []; } };
+  panel.addEventListener('submit', async e => {
+    e.preventDefault();
+    if ($('sgBot').checked) return;                       // honeypot: real people never tick a hidden box
+    const url = normUrl($('sgUrl').value);
+    if (!url || !/\.[a-z]{2,}/i.test(new URL(url).hostname)) return say('That doesn’t look like a web address.', 'bad');
+    const log = recent();
+    if (log.length && Date.now() - log[log.length - 1] < 30e3) return say('Give it a few seconds before sending another.', 'bad');
+    if (log.length >= 10) return say('That’s the limit for today. Thanks for all the suggestions.', 'bad');
+    if (S.items.some(it => host(it.url) === host(url))) return say(`${host(url)} is already in the catalogue.`, 'bad');
+    send.disabled = true; say('Sending…');
+    try {
+      const r = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST', headers: {'Content-Type': 'application/json', Accept: 'application/json'},
+        body: JSON.stringify({access_key: WEB3FORMS_KEY, subject: `Webby Catalogue suggestion: ${host(url)}`, from_name: 'Webby Catalogue', website: url, note: $('sgNote').value.trim() || '(none)', botcheck: false})
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || j.success === false) throw new Error(j.message || r.status);
+      try { localStorage.setItem(LOG, JSON.stringify([...log, Date.now()])); } catch (err) {}
+      panel.reset(); say(`Thanks, ${host(url)} was sent.`, 'ok');
+    } catch (err) { say('Couldn’t send right now. Try again in a minute.', 'bad'); }
+    finally { send.disabled = false; }
+  });
+}
 const SORTS = {new: 'Newest first', old: 'Oldest first', az: 'A to Z'};
 menu('sortDD', 'sortBtn', 'sortList', li => { S.sort = li.dataset.v; save(); $('sortLabel').textContent = SORTS[S.sort]; render(); }, () => S.sort);
 // A to Z is the default; browsers that saved the old default switch over once.
