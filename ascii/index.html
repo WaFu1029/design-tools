@@ -4,110 +4,132 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PNG to ASCII</title>
-<meta name="claude:search" content="A PNG and image to ASCII art converter built around paste fidelity. Drop an image, tune width, character ramp, braille mode, contrast and dithering, then copy as plain text, a Markdown code block or rich monospace HTML so it lands intact in Slack, Discord, Figma, Docs or a terminal. Output prints on green-bar line-printer paper, and a paste check compares what arrived against what was copied.">
+<meta name="claude:search" content="A PNG and image to ASCII art converter built around paste fidelity. Drop an image, tune width, character ramp, braille mode, contrast and dithering, then copy as plain text, a Markdown code block or rich monospace HTML so it lands intact in Slack, Discord, Figma, Docs or a terminal. Output prints on banded line-printer paper.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
 <style>
 /* VOICE work tool, precise and quiet
-   IDEA continuous-form line-printer paper: the output prints on green-bar stock with tractor holes
+   IDEA continuous-form line-printer paper: the output prints on banded stock with tractor holes
    PICTURE the live ASCII printout, large, re-rendering as controls move
-   COLOUR paper white, green bars, carbon ink, one ribbon-blue accent for actions
-   TYPE IBM Plex Sans for UI + IBM Plex Mono for the print
+   COLOUR shared tokens (../tokens.css): neutral grays, black selected, mint active
+   TYPE BDO Grotesk for UI + DM Mono for the print
    LAYOUT controls rail left (300px), paper fills right; phone: title, paper, controls */
-:root{color-scheme:light dark;--bg:light-dark(#eef1ea,#0f110f);--panel:light-dark(#ffffff,#181b18);--ink:light-dark(#1b1d1a,#e4e8de);--mute:light-dark(#5d6359,#9aa293);--line:light-dark(#cfd6c9,#2b3029);--paper:light-dark(#fdfdf8,#151814);--bar:light-dark(#e2efd9,#1c2a1b);--acc:light-dark(#1f4fd1,#7ea2ff);--accInk:light-dark(#fff,#0b1024);--warn:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1d7a3a,#7fdc9a)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+:root{--bg:var(--gray-bg-1);--panel:var(--gray-bg-2);--ink:var(--gray-text);--mute:var(--gray-text-dim);--line:var(--gray-border);--paper:var(--pid-bg);--bar:var(--gray-section);--acc:var(--selected);--accInk:var(--selected-text);--warn:var(--red-text);--ok:var(--green-text)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
-h1{font-size:clamp(26px,3.4vw,36px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
-header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;padding:20px max(3vw,16px) 14px}
-header p{margin:0;color:var(--mute);max-width:60ch}
-.app{display:grid;grid-template-columns:300px minmax(0,1fr);gap:16px;padding:0 max(3vw,16px) 28px;align-items:start}
-.rail{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:14px;position:sticky;top:12px}
-.grp{display:grid;gap:8px}
-.grp>b{font-size:13px;font-weight:600;color:var(--mute)}
-label{display:grid;gap:3px;font-size:14px}
+body{background:var(--bg);color:var(--ink);font:13px/1.45 var(--font-sans);overflow-x:clip;letter-spacing:var(--tracking)}
+.app{display:grid;grid-template-columns:256px minmax(0,1fr);gap:var(--gap);padding:0 max(2vw,16px) var(--gap);align-items:start}
+.rail{background:var(--gray-section);border-radius:var(--radius-panel);padding:var(--gap);display:grid;gap:var(--gap);align-content:start}
+.grp{display:grid;gap:4px}
+.grp b{font-size:13px;font-weight:500;color:var(--ink)}
+.hd{display:grid;gap:4px}
+label{display:grid;gap:2px;font-size:13px}
 .row{display:flex;justify-content:space-between;gap:8px}
 .row output{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
-input[type=range]{width:100%;accent-color:var(--acc);height:28px}
-select,input[type=text],textarea{font:16px "IBM Plex Sans",sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 9px;width:100%}
-textarea{font:13px/1.2 "IBM Plex Mono",monospace;min-height:84px;resize:vertical}
-.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:7px;overflow:hidden}
-.seg button{border:0;background:transparent;color:var(--ink);font:500 14px "IBM Plex Sans",sans-serif;min-height:40px;cursor:pointer}
-.seg button+button{border-left:1px solid var(--line)}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
-.chk{display:flex;align-items:center;gap:8px;grid-template-columns:none}
-.chk input{width:18px;height:18px;accent-color:var(--acc)}
-button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.stage{display:grid;gap:12px}
-.drop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:10px 12px}
-.drop.over{border-color:var(--acc);border-style:solid}
-.drop span{color:var(--mute);font-size:14px;flex:1 1 220px}
-.btn{font:600 14px "IBM Plex Sans",sans-serif;min-height:42px;padding:0 14px;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;white-space:nowrap}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
-.btn:hover{filter:brightness(1.06)}
-.sheet{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:18px 34px;box-shadow:0 1px 0 var(--line)}
-.sheet::before,.sheet::after{content:"";position:absolute;top:0;bottom:0;width:22px;background:radial-gradient(circle at 11px 12px,var(--bg) 4px,transparent 4.5px) 0 0/22px 24px repeat-y;border-color:var(--line)}
+/* Sliders and switches follow the CSI toggles (20px track, 14px white head inset 3px).
+   Slider fill is a rounded gray bar that ends 3px past the head. */
+.rng{position:relative;display:block;height:20px;border-radius:6px;background:var(--gray-el-bg-hover)}
+.rng::before{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(20px + var(--p,.5) * (100% - 20px));border-radius:6px;background:var(--gray-border-hover)}
+input[type=range]{-webkit-appearance:none;appearance:none;position:relative;display:block;width:100%;height:20px;margin:0;padding:0 3px;border-radius:6px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:20px;background:transparent}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:3px;border:0;border-radius:4px;background:#fff}
+input[type=range]::-moz-range-track{height:20px;background:transparent}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:4px;background:#fff}
+/* Custom dropdown (CSI TimeRangeDropdown): borderless button, chevron with real right padding,
+   floating list with black active row and a check on the chosen one. Native <select> stays hidden as the value store. */
+.dd{position:relative}
+.dd-btn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:30px;padding:0 14px 0 12px;border:0;border-radius:var(--radius-tile);background:var(--pid-bg);color:var(--ink);font:600 13px var(--font-sans);letter-spacing:var(--tracking);text-align:left;cursor:pointer}
+.dd-btn:hover{background:var(--gray-el-bg)}
+.dd-btn:disabled{opacity:.45;cursor:default}
+.dd-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-btn svg{flex:none}
+.dd[data-open] .dd-btn svg{transform:rotate(180deg)}
+.dd-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;border-radius:var(--radius-tile);background:var(--pid-bg);box-shadow:0 0 0 1px rgb(0 0 0/.05),0 8px 24px rgb(0 0 0/.08);max-height:320px;overflow:auto}
+.dd-list[hidden]{display:none}
+.dd-opt{display:flex;align-items:center;gap:10px;min-height:28px;padding:5px 10px;border-radius:5px;font-size:13px;cursor:pointer}
+.dd-opt span{flex:1}
+.dd-opt code{font:12px var(--font-mono);letter-spacing:0;opacity:.55;white-space:pre}
+.dd-opt.on{background:var(--selected);color:var(--selected-text)}
+.dd-opt[aria-selected=true]::after{content:"✓";flex:none;width:12px;text-align:center}
+.dd-opt[aria-selected=false]::after{content:"";flex:none;width:12px}
+select,input[type=text]{font:16px var(--font-sans);color:var(--ink);background:var(--pid-bg);border:1px solid var(--line);border-radius:var(--radius-tile);padding:6px 9px;width:100%}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--pid-bg);border-radius:var(--radius-tile);padding:3px;gap:3px;overflow:hidden}
+.seg button{border:0;border-radius:5px;background:transparent;color:var(--ink);font:500 13px var(--font-sans);min-height:26px;cursor:pointer}
+.seg button:hover{background:var(--gray-el-bg)}
+.seg button[aria-pressed=true]{background:var(--selected);color:var(--selected-text)}
+.chk{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.chk input{order:2;flex:none;-webkit-appearance:none;appearance:none;position:relative;width:36px;height:20px;margin:0;border-radius:6px;background:var(--gray-border-hover);cursor:pointer}
+.chk input::before{content:"";position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:4px;background:#fff}
+.chk input:checked{background:var(--dot-on)}
+.chk input:checked::before{transform:translateX(16px)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.stage{display:flex;flex-direction:column;gap:var(--gap)}
+.drop{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gap);background:var(--gray-section);border-radius:var(--radius-panel);padding:var(--gap)}
+.drop.over{background:var(--gray-el-bg-hover)}
+.btn{font:600 13px var(--font-sans);min-height:30px;padding:0 12px;border-radius:var(--radius-tile);border:0;background:var(--pid-bg);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--acc);color:var(--accInk)}
+.btn:hover{background:var(--gray-el-bg)}
+.btn.pri:hover{background:color-mix(in srgb,var(--selected) 88%,var(--selected-text))}
+.sheet{position:relative;display:flex;background:var(--gray-section);border-radius:var(--radius-panel);padding:var(--gap) 30px;overflow:hidden}
+.sheet::before,.sheet::after{content:"";position:absolute;top:0;bottom:0;width:20px;background:radial-gradient(circle at 10px 11px,var(--bg) 3.5px,transparent 4px) 0 0/20px 22px repeat-y;border-color:var(--line)}
 .sheet::before{left:0;border-right:1px dashed var(--line)}
 .sheet::after{right:0;border-left:1px dashed var(--line)}
-.paper{overflow:auto;max-height:72vh}
-pre#out{margin:0;font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;white-space:pre;color:var(--ink);background:repeating-linear-gradient(var(--bar) 0 calc(var(--lh)*3),transparent calc(var(--lh)*3) calc(var(--lh)*6));width:max-content;min-width:100%}
-.meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.paper{flex:1;overflow:auto;max-height:65vh}
+pre#out{margin:0;font-family:var(--font-mono);letter-spacing:0;white-space:pre;color:var(--ink);background:repeating-linear-gradient(var(--paper) 0 calc(var(--lh)*3),transparent calc(var(--lh)*3) calc(var(--lh)*6));width:max-content;min-width:100%}
+.meta{flex:1 1 200px;display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .meta .w{color:var(--warn)}
-.copy{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
-.copy .btn{display:grid;text-align:left;padding:8px 12px;gap:1px;min-height:58px}
-.copy small{font-weight:400;color:inherit;opacity:.8;white-space:normal;font-size:13px}
-.toast{min-height:20px;font-size:14px;color:var(--ok)}
-.check{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:8px}
-.check h2{font-size:16px;margin:0}
-.check p{margin:0;font-size:14px;color:var(--mute)}
-#report{margin:0;padding-left:18px;font-size:14px}
-#report .bad{color:var(--warn)}
-#report .good{color:var(--ok)}
-.hint{font-size:13px;color:var(--mute);margin:0}
-@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}.rail{position:static;order:2}.stage{order:1}.sheet{padding:14px 26px}}
-@media(prefers-reduced-motion:no-preference){pre#out{transition:opacity .12s}}
+.acts{display:flex;gap:var(--gap);margin-left:auto}
+.menu{position:relative}
+#copyBtn{display:flex;align-items:center;gap:8px;padding:0 14px 0 12px}
+.menu[data-open] #copyBtn svg{transform:rotate(180deg)}
+#copyList{left:auto;right:0;min-width:260px}
+#copyList .dd-opt{min-height:44px}
+#copyList small{display:block;font-size:12px;opacity:.65}
+.toast{font-size:13px;color:var(--ok)}
+.toast:empty{display:none}
+.hint{font-size:12px;color:var(--mute);margin:0}
+/* Laptop and up: one screen, no page scroll. Rail scrolls on its own only if the window is very short;
+   the printout panel takes the rest of the height and the art is scaled to fit it. */
+/* Settings fill the panel height on laptop screens: every control is spaced evenly top to bottom
+   (never closer than 6px), and section headings keep extra room above them so groups still read. */
+@media(min-width:821px){.rail{display:flex;flex-direction:column;justify-content:space-between;gap:6px}.grp{display:contents}.grp+.grp>.hd{margin-top:8px}}
+@media(min-width:821px){html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}.app{flex:1;min-height:0;align-items:stretch}.rail{overflow:auto}.stage{min-height:0}.sheet{flex:1;min-height:0}.paper{max-height:none;display:flex}pre#out{margin:auto;min-width:0}}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}.rail{order:2}.stage{order:1}.sheet{padding:var(--gap) 26px}}
 </style>
 </head>
 <body>
-<header>
+<header class="top">
   <h1><a href="../" style="color:inherit;text-decoration:none" title="All design tools">PNG to ASCII</a></h1>
-  <p>Drop, paste or pick an image. Copy in the format your destination keeps intact, then paste it back below to check nothing got mangled.</p>
 </header>
 <main class="app">
   <aside class="rail" aria-label="Settings">
     <div class="grp">
-      <b>Mode</b>
-      <div class="seg" id="mode"><button data-v="ramp">Characters</button><button data-v="braille">Braille</button></div>
-      <p class="hint" id="modeHint"></p>
+      <div class="hd"><b>Mode</b>
+        <div class="seg" id="mode"><button data-v="ramp">Characters</button><button data-v="braille">Braille</button></div></div>
     </div>
     <div class="grp">
-      <label><span class="row">Width <output id="colsV"></output></span><input type="range" id="cols" min="16" max="240" step="1"></label>
+      <label><span class="row">Width <output id="colsV"></output></span><span class="rng"><input type="range" id="cols" min="16" max="240" step="1"></span></label>
       <label id="rampWrap">Character ramp
-        <select id="ramp"><option value="standard">Standard  .:-=+*#%@</option><option value="detailed">Detailed (70 chars)</option><option value="blocks">Blocks  ░▒▓█</option><option value="minimal">Minimal  .oO@</option><option value="custom">Custom…</option></select>
+        <select id="ramp"><option value="standard" data-s=".:-=+*#%@">Standard</option><option value="detailed" data-s="70 chars">Detailed</option><option value="blocks" data-s="░▒▓█">Blocks</option><option value="minimal" data-s=".oO@">Minimal</option><option value="custom">Custom…</option></select>
       </label>
       <input type="text" id="custom" placeholder="Light to dense, e.g.  .,:;ox%#@" hidden>
     </div>
     <div class="grp">
-      <b>Tone</b>
-      <label><span class="row">Brightness <output id="brightV"></output></span><input type="range" id="bright" min="-50" max="50"></label>
-      <label><span class="row">Contrast <output id="contrastV"></output></span><input type="range" id="contrast" min="-50" max="100"></label>
-      <label><span class="row">Gamma <output id="gammaV"></output></span><input type="range" id="gamma" min="40" max="250"></label>
-      <label class="chk"><input type="checkbox" id="dither"> Floyd–Steinberg dithering</label>
-      <label class="chk"><input type="checkbox" id="dark"> Pasting onto a dark background</label>
+      <div class="hd"><b>Tone</b>
+        <label><span class="row">Brightness <output id="brightV"></output></span><span class="rng"><input type="range" id="bright" min="-50" max="50"></span></label></div>
+      <label><span class="row">Contrast <output id="contrastV"></output></span><span class="rng"><input type="range" id="contrast" min="-50" max="100"></span></label>
+      <label><span class="row">Gamma <output id="gammaV"></output></span><span class="rng"><input type="range" id="gamma" min="40" max="250"></span></label>
+      <label class="chk"><input type="checkbox" role="switch" id="dither"> Dithering</label>
+      <label class="chk"><input type="checkbox" role="switch" id="dark"> For dark backgrounds</label>
     </div>
     <div class="grp">
-      <b>Paste safety</b>
-      <label><span class="row">Cell aspect (w÷h) <output id="aspectV"></output></span><input type="range" id="aspect" min="35" max="70"></label>
+      <div class="hd"><b>Paste safety</b>
+        <label><span class="row">Cell aspect (w÷h) <output id="aspectV"></output></span><span class="rng"><input type="range" id="aspect" min="35" max="70"></span></label></div>
       <label>Line ends
         <select id="trail"><option value="pad">Pad every line to full width</option><option value="trim">Trim trailing blanks</option></select>
       </label>
       <label>Blank character
         <select id="ws"><option value="space">Space (U+0020)</option><option value="nbsp">No-break space (U+00A0)</option><option value="braille">Braille blank (U+2800)</option></select>
-      </label>
-      <label>Newlines
-        <select id="eol"><option value="lf">LF (macOS, Linux, web)</option><option value="crlf">CRLF (Windows apps)</option></select>
       </label>
       <button class="btn" id="reset" type="button">Reset settings</button>
     </div>
@@ -115,25 +137,23 @@ pre#out{margin:0;font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;white-
 
   <section class="stage">
     <div class="drop" id="drop">
-      <button class="btn pri" id="pick" type="button">Choose image</button>
+      <button class="btn" id="pick" type="button">Choose image</button>
       <input type="file" id="file" accept="image/*" hidden>
-      <span id="src">Showing a built-in sample. Drop a PNG here or press ⌘V / Ctrl+V anywhere.</span>
-    </div>
-    <div class="sheet"><div class="paper" id="paper"><pre id="out" aria-label="ASCII output"></pre></div></div>
-    <div class="meta" id="meta"></div>
-    <div class="copy">
-      <button class="btn pri" data-copy="plain" type="button">Copy plain text<small>Terminals, code editors, .txt, README bodies</small></button>
-      <button class="btn" data-copy="fence" type="button">Copy as code block<small>Slack, Discord, GitHub, Notion, Linear</small></button>
-      <button class="btn" data-copy="rich" type="button">Copy rich monospace<small>Google Docs, Word, email, Figma text</small></button>
-      <button class="btn" id="dl" type="button" hidden>Download .txt<small>UTF-8 file with your newline setting</small></button>
+      <div class="meta" id="meta" aria-live="polite"></div>
+      <div class="acts">
+        <div class="menu" id="copyMenu">
+          <button class="btn" id="copyBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="copyList">Copy<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <ul class="dd-list" id="copyList" role="menu" aria-labelledby="copyBtn" hidden>
+            <li class="dd-opt" role="menuitem" data-copy="plain"><span>Plain text<small>Terminals, code editors, .txt, READMEs</small></span></li>
+            <li class="dd-opt" role="menuitem" data-copy="fence"><span>Code block<small>Slack, Discord, GitHub, Notion, Linear</small></span></li>
+            <li class="dd-opt" role="menuitem" data-copy="rich"><span>Rich monospace<small>Google Docs, Word, email, Figma text</small></span></li>
+          </ul>
+        </div>
+        <button class="btn" id="dl" type="button" hidden>Download .txt</button>
+      </div>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <div class="check">
-      <h2>Paste check</h2>
-      <p>Paste the art back here from wherever it landed (copy it out of Slack, a doc, a terminal) to see what the destination changed.</p>
-      <textarea id="back" spellcheck="false" placeholder="Paste here…" aria-label="Pasted text to check"></textarea>
-      <ul id="report"></ul>
-    </div>
+    <div class="sheet"><div class="paper" id="paper"><pre id="out" aria-label="ASCII output"></pre></div></div>
   </section>
 </main>
 
@@ -142,12 +162,12 @@ pre#out{margin:0;font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace;white-
 const $ = id => document.getElementById(id);
 const RAMPS = {standard:' .:-=+*#%@', detailed:" .'`^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$", blocks:' ░▒▓█', minimal:' .oO@'};
 const WS = {space:' ', nbsp:' ', braille:'⠀'};
-const DEF = {mode:'ramp', cols:100, ramp:'standard', custom:' .,:;ox%#@', bright:0, contrast:10, gamma:100, dither:false, dark:false, aspect:50, trail:'pad', ws:'space', eol:'lf'};
+const DEF = {mode:'ramp', cols:100, ramp:'standard', custom:' .,:;ox%#@', bright:0, contrast:10, gamma:100, dither:false, dark:false, aspect:50, trail:'pad', ws:'space'};
 let S = {...DEF};
 try { Object.assign(S, JSON.parse(localStorage.getItem('png-ascii') || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem('png-ascii', JSON.stringify(S)); } catch (e) {} };
 
-let img = null, lines = [], text = '';
+let img = null, lines = [], text = '', srcName = '';
 const work = document.createElement('canvas');
 const wctx = work.getContext('2d', {willReadFrequently: true});
 
@@ -231,16 +251,28 @@ function render() {
     if (!br && blank === ' ' && S.ws !== 'space') t = t.replaceAll(' ', WS[S.ws]);
     return t;
   });
-  text = lines.join(S.eol === 'crlf' ? '\r\n' : '\n');
+  text = lines.join('\n');
   show();
 }
 
+// DM Mono advance width per 1px of font size, measured once the font loads.
+let CW = 0.6;
+const WIDE = matchMedia('(min-width: 821px)');
+document.fonts?.ready.then(() => {
+  const c = document.createElement('canvas').getContext('2d');
+  c.font = '100px "DM Mono"'; const w = c.measureText('M').width / 100;
+  if (w > 0.3 && w < 1) CW = w;
+  if (lines.length) show();
+});
+WIDE.addEventListener?.('change', () => lines.length && show());
 function show() {
   const out = $('out'), paper = $('paper');
   out.textContent = lines.join('\n');
-  const avail = paper.clientWidth - 2;
-  const f = Math.max(4, Math.min(15, avail / (S.cols * 0.6)));
-  const lh = f * 0.6 / (S.aspect / 100);
+  const lhPerF = CW / (S.aspect / 100);
+  const fitW = (paper.clientWidth - 2) / (S.cols * CW);
+  const fitH = WIDE.matches ? (paper.clientHeight - 2) / (lines.length * lhPerF) : Infinity;
+  const f = Math.max(3, Math.min(WIDE.matches ? 22 : 14, fitW, fitH));
+  const lh = f * lhPerF;
   out.style.fontSize = f + 'px'; out.style.lineHeight = lh + 'px';
   out.style.setProperty('--lh', lh + 'px');
   const len = [...text].length;
@@ -250,26 +282,74 @@ function show() {
   if (len > 40000) warn.push(`over Slack's 40,000 limit`);
   if (S.mode === 'ramp' && S.ws === 'space' && S.trail === 'trim') warn.push('trimmed lines can shift in apps that strip spaces');
   $('meta').innerHTML = m.map(x => `<span>${x}</span>`).join('') + warn.map(x => `<span class="w">${x}</span>`).join('');
-  check();
 }
+
+const dds = [];
+function dropdown(sel) {
+  const wrap = document.createElement('div'); wrap.className = 'dd';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'dd-btn';
+  btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+  btn.innerHTML = '<span></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const list = document.createElement('ul');
+  list.className = 'dd-list'; list.setAttribute('role', 'listbox'); list.id = sel.id + '-list'; list.hidden = true;
+  btn.setAttribute('aria-controls', list.id);
+  list.innerHTML = [...sel.options].map((o, i) => `<li role="option" id="${sel.id}-o${i}" class="dd-opt" data-i="${i}"><span>${esc(o.text)}</span>${o.dataset.s ? `<code>${esc(o.dataset.s)}</code>` : ''}</li>`).join('');
+  wrap.append(btn, list); sel.before(wrap);
+  sel.hidden = true; sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
+  const items = [...list.children];
+  let act = 0;
+  const setAct = i => {
+    act = Math.max(0, Math.min(items.length - 1, i));
+    items.forEach((li, j) => li.classList.toggle('on', j === act));
+    btn.setAttribute('aria-activedescendant', items[act].id);
+    items[act].scrollIntoView({block: 'nearest'});
+  };
+  const open = () => { if (btn.disabled) return; list.hidden = false; wrap.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); setAct(sel.selectedIndex); };
+  const close = () => { list.hidden = true; delete wrap.dataset.open; btn.setAttribute('aria-expanded', 'false'); btn.removeAttribute('aria-activedescendant'); };
+  const upd = () => {
+    btn.firstChild.textContent = sel.options[sel.selectedIndex]?.text || '';
+    btn.disabled = sel.disabled;
+    items.forEach((li, j) => li.setAttribute('aria-selected', j === sel.selectedIndex));
+  };
+  const pick = i => { close(); if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('change')); } upd(); btn.focus(); };
+  btn.addEventListener('click', e => { e.preventDefault(); list.hidden ? open() : close(); });
+  btn.addEventListener('blur', close);
+  btn.addEventListener('keyup', e => { if (e.key === ' ') e.preventDefault(); });
+  btn.addEventListener('keydown', e => {
+    const k = e.key;
+    if (list.hidden) { if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(k)) { e.preventDefault(); open(); } return; }
+    if (k === 'ArrowDown') { e.preventDefault(); setAct(act + 1); }
+    else if (k === 'ArrowUp') { e.preventDefault(); setAct(act - 1); }
+    else if (k === 'Home') { e.preventDefault(); setAct(0); }
+    else if (k === 'End') { e.preventDefault(); setAct(items.length - 1); }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); pick(act); }
+    else if (k === 'Escape') { e.preventDefault(); close(); }
+    else if (k === 'Tab') close();
+  });
+  list.addEventListener('mousedown', e => e.preventDefault());
+  list.addEventListener('mousemove', e => { const li = e.target.closest('li'); if (li && +li.dataset.i !== act) setAct(+li.dataset.i); });
+  list.addEventListener('click', e => { e.preventDefault(); const li = e.target.closest('li'); if (li) pick(+li.dataset.i); });
+  dds.push(upd); upd();
+}
+for (const sel of document.querySelectorAll('.rail select')) dropdown(sel);
 
 function sync() {
   for (const b of $('mode').children) b.setAttribute('aria-pressed', b.dataset.v === S.mode);
-  for (const k of ['cols', 'bright', 'contrast', 'gamma', 'aspect', 'ramp', 'trail', 'ws', 'eol']) $(k).value = S[k];
+  for (const k of ['cols', 'bright', 'contrast', 'gamma', 'aspect', 'ramp', 'trail', 'ws']) $(k).value = S[k];
+  for (const r of document.querySelectorAll('input[type=range]')) r.parentElement.style.setProperty('--p', (r.value - r.min) / (r.max - r.min));
   $('custom').value = S.custom; $('custom').hidden = S.ramp !== 'custom';
   $('dither').checked = S.dither; $('dark').checked = S.dark;
   $('rampWrap').hidden = S.mode === 'braille';
   $('ws').disabled = S.mode === 'braille';
-  $('modeHint').textContent = S.mode === 'braille'
-    ? '2×4 dots per character, blanks are U+2800 so nothing collapses. Best where you can’t force a monospace font (X, iMessage, Instagram).'
-    : 'One glyph per cell. Needs a monospace font at the destination: use the code-block or rich copy.';
   $('colsV').value = S.cols; $('brightV').value = S.bright; $('contrastV').value = S.contrast;
   $('gammaV').value = (S.gamma / 100).toFixed(2); $('aspectV').value = (S.aspect / 100).toFixed(2);
+  dds.forEach(u => u());
 }
 
 const update = () => { sync(); save(); render(); };
 for (const k of ['cols', 'bright', 'contrast', 'gamma', 'aspect']) $(k).addEventListener('input', e => { S[k] = +e.target.value; update(); });
-for (const k of ['ramp', 'trail', 'ws', 'eol']) $(k).addEventListener('change', e => { S[k] = e.target.value; update(); });
+for (const k of ['ramp', 'trail', 'ws']) $(k).addEventListener('change', e => { S[k] = e.target.value; update(); });
 $('custom').addEventListener('input', e => { S.custom = e.target.value; update(); });
 $('dither').addEventListener('change', e => { S.dither = e.target.checked; update(); });
 $('dark').addEventListener('change', e => { S.dark = e.target.checked; update(); });
@@ -279,7 +359,7 @@ $('reset').addEventListener('click', () => { S = {...DEF}; update(); });
 function load(file) {
   if (!file || !file.type.startsWith('image/')) { toast('That isn’t an image file.', true); return; }
   const url = URL.createObjectURL(file), im = new Image();
-  im.onload = () => { img = im; $('src').dataset.name = file.name || 'pasted'; $('src').textContent = `${file.name || 'Pasted image'} · ${im.naturalWidth}×${im.naturalHeight}px`; render(); };
+  im.onload = () => { img = im; srcName = file.name || 'pasted'; render(); };
   im.onerror = () => toast('Couldn’t read that image.', true);
   im.src = url;
 }
@@ -290,7 +370,7 @@ for (const t of ['dragenter', 'dragover']) document.addEventListener(t, e => { e
 for (const t of ['dragleave', 'drop']) document.addEventListener(t, e => { e.preventDefault(); dz.classList.remove('over'); });
 document.addEventListener('drop', e => load(e.dataTransfer.files[0]));
 window.addEventListener('paste', e => {
-  if (e.target === $('back') || e.target === $('custom')) return;
+  if (e.target === $('custom')) return;
   const it = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
   if (it) { e.preventDefault(); load(it.getAsFile()); }
 });
@@ -306,11 +386,11 @@ function fallbackCopy(s) {
   ta.remove(); return ok;
 }
 async function copy(kind) {
-  const nl = S.eol === 'crlf' ? '\r\n' : '\n';
+  const nl = '\n';
   let plain = text, html = null, label = 'plain text';
   if (kind === 'fence') { plain = '```' + nl + text + nl + '```'; label = 'a code block'; }
   if (kind === 'rich') {
-    const lh = (0.6 / (S.aspect / 100)).toFixed(2);
+    const lh = (CW / (S.aspect / 100)).toFixed(2);
     html = `<pre style="font-family:Menlo,Consolas,'Courier New',monospace;font-size:10px;line-height:${lh};white-space:pre;margin:0;letter-spacing:0">${esc(lines.join('\n'))}</pre>`;
     label = 'rich monospace (with plain-text fallback)';
   }
@@ -323,13 +403,34 @@ async function copy(kind) {
     fallbackCopy(plain) ? toast(`Copied ${label}${html ? ' as plain text only (browser blocked rich copy)' : ''}.`) : toast('Your browser blocked the clipboard. Select the printout and copy it by hand.', true);
   }
 }
-document.querySelector('.copy').addEventListener('click', e => { const b = e.target.closest('[data-copy]'); if (b) copy(b.dataset.copy); });
+{
+  const btn = $('copyBtn'), list = $('copyList'), wrap = $('copyMenu'), items = [...list.children];
+  let act = 0;
+  const setAct = i => { act = (i + items.length) % items.length; items.forEach((li, j) => li.classList.toggle('on', j === act)); };
+  const open = i => { list.hidden = false; wrap.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); setAct(i); };
+  const close = () => { list.hidden = true; delete wrap.dataset.open; btn.setAttribute('aria-expanded', 'false'); items.forEach(li => li.classList.remove('on')); };
+  const run = i => { close(); btn.focus(); copy(items[i].dataset.copy); };
+  btn.addEventListener('click', () => list.hidden ? open(0) : close());
+  btn.addEventListener('blur', close);
+  btn.addEventListener('keydown', e => {
+    const k = e.key;
+    if (list.hidden) { if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); open(k === 'ArrowUp' ? items.length - 1 : 0); } return; }
+    if (k === 'ArrowDown') { e.preventDefault(); setAct(act + 1); }
+    else if (k === 'ArrowUp') { e.preventDefault(); setAct(act - 1); }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); run(act); }
+    else if (k === 'Escape') { e.preventDefault(); close(); }
+    else if (k === 'Tab') close();
+  });
+  list.addEventListener('mousedown', e => e.preventDefault());
+  list.addEventListener('mousemove', e => { const li = e.target.closest('li'); if (li) setAct(items.indexOf(li)); });
+  list.addEventListener('click', e => { const li = e.target.closest('li'); if (li) run(items.indexOf(li)); });
+}
 
 let framed = true;
 try { framed = window.top !== window; } catch (e) {}
 $('dl').hidden = framed;
 $('dl').addEventListener('click', () => {
-  const name = (($('src').dataset.name || 'ascii').replace(/\.[^.]+$/, '') || 'ascii') + '.txt';
+  const name = ((srcName || 'ascii').replace(/\.[^.]+$/, '') || 'ascii') + '.txt';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], {type: 'text/plain;charset=utf-8'}));
   a.download = name; document.body.append(a); a.click(); a.remove();
@@ -337,33 +438,6 @@ $('dl').addEventListener('click', () => {
   toast(`Saved ${name}.`);
 });
 
-function check() {
-  const raw = $('back').value, R = $('report');
-  if (!raw) { R.innerHTML = ''; return; }
-  let got = raw.replace(/\r\n?/g, '\n').split('\n');
-  if (got[0].trim().startsWith('```')) got.shift();
-  if (got.length && got[got.length - 1].trim().startsWith('```')) got.pop();
-  while (got.length > lines.length && got[got.length - 1] === '') got.pop();
-  const want = lines, notes = [];
-  if (got.length !== want.length) notes.push(['bad', `Line count changed: ${got.length} arrived, ${want.length} expected. The app wrapped or merged lines.`]);
-  const L = s => [...s].length;
-  let width = 0, lead = 0, chars = 0;
-  for (let i = 0; i < Math.min(got.length, want.length); i++) {
-    const g = got[i], w = want[i];
-    if (L(g.replace(/[\s⠀]+$/, '')) !== L(w.replace(/[\s⠀]+$/, ''))) width++;
-    if (/^[\s⠀]/.test(w) && !/^[\s⠀]/.test(g)) lead++;
-    const ga = [...g], wa = [...w];
-    for (let j = 0; j < Math.min(ga.length, wa.length); j++) if (ga[j] !== wa[j]) { chars++; break; }
-  }
-  if (lead) notes.push(['bad', `${lead} line${lead > 1 ? 's' : ''} lost leading blanks. ${S.mode === 'braille' ? 'This app strips even U+2800; try the code block copy.' : 'Switch Blank character to No-break or Braille blank.'}`]);
-  if (width) notes.push(['bad', `${width} line${width > 1 ? 's' : ''} changed length.`]);
-  if (/\t/.test(raw)) notes.push(['bad', 'Tabs appeared where spaces were. The app converted whitespace.']);
-  if (/[‘’“”…–—]/.test(raw)) notes.push(['bad', 'Smart quotes, dashes or ellipses were substituted. Use a code block, or a ramp without \' " - . characters.']);
-  if (!lead && !width && chars) notes.push(['bad', `${chars} line${chars > 1 ? 's' : ''} have different characters at the same length. Likely whitespace swapped (NBSP ↔ space).`]);
-  if (!notes.length) notes.push(['good', got.length === want.length ? 'Identical to the copy. This destination is safe.' : 'Matches.']);
-  R.innerHTML = notes.map(([c, t]) => `<li class="${c}">${esc(t)}</li>`).join('');
-}
-$('back').addEventListener('input', check);
 
 const ro = new ResizeObserver(() => lines.length && show());
 ro.observe($('paper'));

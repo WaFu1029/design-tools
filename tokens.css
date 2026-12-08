@@ -1,0 +1,64 @@
+/* Shared design tokens for every tool in this repo.
+   Values match the CSI Rockets Control Center UI (src/index.css), which follows
+   catalyst.app's system: neutral grays, black "selected", mint "active", BDO Grotesk.
+   Theme: light only for now (see color-scheme below). */
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap");
+
+@font-face {
+  font-family: "bdoGrotesk";
+  src: url("fonts/BDOGrotesk-VF.ttf") format("truetype-variations"), url("fonts/BDOGrotesk-VF.ttf") format("truetype");
+  font-weight: 300 600; /* semibold is the heaviest weight used anywhere */
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Light only for now. Dark values below are kept; to turn dark mode back on,
+     set this to "light dark" and delete the forced-light rule at the bottom. */
+  color-scheme: light;
+  --font-sans: bdoGrotesk, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, Menlo, Consolas, monospace;
+  --tracking: -0.02em;
+
+  --gray-bg-1: light-dark(#fdfdfd, #111111);     /* page */
+  --gray-bg-2: light-dark(#fafafa, #1e1e1e);     /* card */
+  --gray-el-bg: light-dark(#f0f0f0, #262626);    /* tile */
+  --gray-el-bg-hover: light-dark(#e8e8e8, #2e2e2e);
+  --gray-border: light-dark(#dbdbdb, #343434);
+  --gray-border-hover: light-dark(#cccccc, #424242);
+  --gray-solid: light-dark(#8a8a8a, #8c8c8c);
+  --gray-text: light-dark(#141414, #ededed);
+  --gray-text-dim: light-dark(#555555, #a3a3a3);
+  --gray-section: light-dark(#f3f3f3, #181818);  /* outer panel */
+  --pid-bg: light-dark(#ffffff, #141414);        /* diagram / canvas card */
+
+  --selected: light-dark(#000000, #ffffff);      /* selected tab, primary button */
+  --selected-text: light-dark(#ffffff, #000000);
+  --active: light-dark(#22ba75, #22b070);        /* mint "on" state, white text */
+  --dot-on: #2bd67b;
+
+  --blue-bg: light-dark(#e7f5ff, #1b2a3a);
+  --blue-solid: #228be6;
+  --blue-text: light-dark(#1971c2, #74c0fc);
+  --green-bg: light-dark(#d3f9d8, #1b3023);
+  --green-text: light-dark(#2b8a3e, #8ce99a);
+  --red-bg: light-dark(#ffe0e0, #3a1d20);
+  --red-solid: light-dark(#f03e3e, #e03131);
+  --red-text: light-dark(#c92a2a, #ffa8a8);
+  --yellow-bg: light-dark(#fff3bf, #3a2f12);
+  --yellow-text: light-dark(#e67700, #ffd43b);
+
+  --radius-section: 2px;
+  --gap: 10px;           /* the one spacing between containers, and their inner inset */
+  --radius-panel: 6px;   /* large page containers */
+  --radius-card: 12px;
+  --radius-tile: 8px;
+}
+:root[data-theme=light] { color-scheme: light; }
+b, strong, th, h1, h2, h3, h4, h5, h6 { font-weight: 600; }
+html { font-synthesis-weight: none; } /* never fake a heavier weight */
+:root[data-theme=dark], :root.dark { color-scheme: light; } /* forced light for now */
+
+/* Page header: every page in the series puts its title in the same place at the same size. */
+.top { padding: 16px max(2vw, 16px) var(--gap); }
+.top h1 { font-size: clamp(30px, 3vw, 40px); line-height: 1; letter-spacing: -.03em; margin: 0; font-weight: 600; }

@@ -6,27 +6,27 @@
 <title>Design Tools</title>
 <meta name="description" content="Small, sharp, in-browser design tools.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#eef1ea,#0f110f);--panel:light-dark(#fff,#181b18);--ink:light-dark(#1b1d1a,#e4e8de);--mute:light-dark(#5d6359,#9aa293);--line:light-dark(#cfd6c9,#2b3029);--bar:light-dark(#e2efd9,#1c2a1b);--acc:light-dark(#1f4fd1,#7ea2ff)}
+:root{--bg:var(--gray-bg-1);--panel:var(--gray-bg-2);--ink:var(--gray-text);--mute:var(--gray-text-dim);--line:var(--gray-border);--bar:var(--gray-section);--acc:var(--selected)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}
-main{max-width:960px;margin:0 auto;padding:clamp(28px,6vw,72px) max(4vw,16px)}
-h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px}
-p.lede{color:var(--mute);margin:0 0 32px;max-width:55ch}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
-a.tool{display:grid;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;color:inherit;text-decoration:none}
-a.tool:hover,a.tool:focus-visible{border-color:var(--acc);outline:none}
-a.tool pre{margin:0;font:9px/1.05 "IBM Plex Mono",monospace;background:repeating-linear-gradient(var(--bar) 0 28px,transparent 28px 56px);padding:8px;border-radius:4px;overflow:hidden}
-a.tool b{font-size:18px}
-a.tool span{color:var(--mute);font-size:14px}
-.soon{display:grid;place-items:center;border:1px dashed var(--line);border-radius:10px;color:var(--mute);min-height:180px;font-size:14px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font-sans);letter-spacing:var(--tracking)}
+main{padding:0 max(2vw,16px) 40px}
+p.lede{color:var(--mute);margin:0 0 24px;max-width:55ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:var(--gap)}
+a.tool{display:grid;gap:var(--gap);align-content:start;background:var(--gray-section);border-radius:var(--radius-panel);padding:var(--gap);color:inherit;text-decoration:none}
+a.tool:hover{background:var(--gray-el-bg)}
+a.tool:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+a.tool pre{display:grid;place-items:center;aspect-ratio:16/9;margin:0;font:clamp(11px,1.3vw,15px)/1.1 var(--font-mono);letter-spacing:0;background:repeating-linear-gradient(var(--pid-bg) 0 2.2em,transparent 2.2em 4.4em);padding:12px;border-radius:var(--radius-tile);overflow:hidden}
+a.tool b{font-size:22px;font-weight:500;line-height:1.2}
+a.tool span{color:var(--mute);font-size:16px;max-width:48ch}
+.soon{display:grid;place-items:center;background:var(--gray-section);border-radius:var(--radius-panel);color:var(--mute);min-height:240px;font-size:16px}
 </style>
 </head>
 <body>
+<header class="top"><h1>Design tools</h1></header>
 <main>
-  <h1>Design tools</h1>
-  <p class="lede">Small in-browser tools that do one job properly. Nothing uploads; images stay on your machine.</p>
+  <p class="lede">Small browser tools that get the job done. Spawned from my own frustration.</p>
   <div class="grid">
     <a class="tool" href="ascii/">
 <pre aria-hidden="true">        .:-==+**##**+==-:.

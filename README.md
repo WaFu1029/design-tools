@@ -6,7 +6,9 @@ Live: https://wafu1029.github.io/design-tools/
 
 | Tool | Path | What it does |
 |---|---|---|
-| PNG to ASCII | [`ascii/`](ascii/) | Image to ASCII or braille art, with copy formats (plain, code block, rich monospace) that paste intact, plus a paste check. |
+| PNG to ASCII | [`ascii/`](ascii/) | Image to ASCII or braille art, with copy formats (plain, code block, rich monospace) that paste intact. |
+
+Design rules every tool follows: [DESIGN-RULES.md](DESIGN-RULES.md).
 
 ## Adding a tool
 
