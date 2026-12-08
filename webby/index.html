@@ -48,6 +48,30 @@ nav{position:sticky;top:var(--gap);display:grid;gap:4px;background:var(--gray-se
 .dd-btn.pri{background:var(--selected);color:var(--selected-text)}
 .dd-btn.pri:hover{background:color-mix(in srgb,var(--selected) 88%,var(--selected-text))}
 .dd[data-open] .dd-btn svg{transform:rotate(180deg)}
+/* Colour filter: wheel (hue around, saturation outward) at the chosen lightness, a hex field, and the chosen colours */
+.cf-chips{display:flex;border-radius:3px;overflow:hidden}
+.cf-chips:empty{display:none}
+.cf-chips i{display:block;width:6px;height:16px}
+.cpanel{position:absolute;z-index:30;right:0;top:calc(100% + 4px);width:248px;display:grid;gap:var(--gap);padding:var(--gap);border-radius:var(--radius-tile);background:var(--gray-bg-2);box-shadow:0 8px 24px rgb(0 0 0/.08)}
+#wheel{display:block;width:216px;height:216px;margin:0 auto;border-radius:50%;cursor:crosshair;touch-action:none}
+.cf-row{display:grid;gap:3px;font-size:12px;color:var(--mute)}
+.cf-row span:first-child{display:flex;justify-content:space-between}
+.cf-pick{display:flex;gap:6px;align-items:center}
+.cf-now{flex:none;width:30px;height:30px;border-radius:6px}
+.cf-pick input{flex:1;min-width:0;font:13px var(--font-mono);letter-spacing:0;color:var(--ink);background:var(--gray-el-bg);border:0;border-radius:6px;padding:6px 8px}
+.cf-sel{display:flex;flex-wrap:wrap;gap:4px}
+.cf-sel:empty{display:none}
+.cf-sel button{display:flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border:0;border-radius:6px;background:var(--gray-el-bg);color:var(--ink);font:12px var(--font-mono);letter-spacing:0;cursor:pointer}
+.cf-sel button:hover{background:var(--gray-el-bg-hover)}
+.cf-sel i{display:block;width:12px;height:20px;border-radius:3px}
+.cf-foot{display:flex;justify-content:flex-end;margin-top:-6px}
+.rng{position:relative;display:block;height:20px;border-radius:6px;background:var(--gray-el-bg-hover)}
+.rng::before{content:"";position:absolute;left:0;top:0;bottom:0;width:calc(20px + var(--p,.5) * (100% - 20px));border-radius:6px;background:var(--gray-border-hover)}
+.rng input{-webkit-appearance:none;appearance:none;position:relative;display:block;width:100%;height:20px;margin:0;padding:0 3px;border-radius:6px;background:transparent;cursor:pointer}
+.rng input::-webkit-slider-runnable-track{height:20px;background:transparent}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:3px;border:0;border-radius:4px;background:#fff}
+.rng input::-moz-range-track{height:20px;background:transparent}
+.rng input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:4px;background:#fff}
 .dd-list{position:absolute;z-index:30;right:0;top:calc(100% + 4px);min-width:100%;margin:0;padding:4px;list-style:none;border-radius:var(--radius-tile);background:var(--gray-bg-2);box-shadow:0 8px 24px rgb(0 0 0/.08)}
 .dd-opt{display:flex;align-items:center;gap:10px;min-height:28px;padding:5px 10px;border-radius:5px;font-size:13px;cursor:pointer;white-space:nowrap}
 .dd-opt span{flex:1}
@@ -140,7 +164,19 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
       <div class="bar">
         <span class="count" id="count" aria-live="polite"></span>
         <span class="toast" id="toast" role="status" aria-live="polite"></span>
+        <button class="btn quiet" id="clearAll" type="button" hidden>Clear</button>
         <button class="btn quiet sm" id="undo" type="button" hidden>Undo</button>
+        <div class="dd" id="colorDD">
+          <button class="dd-btn" id="colorBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="colorPanel"><span class="cf-chips" id="colorChips"></span><span id="colorLabel">Colours</span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <div class="cpanel" id="colorPanel" role="dialog" aria-label="Filter by colour" hidden>
+            <canvas id="wheel" width="216" height="216" aria-label="Colour wheel: click to pick a hue and saturation"></canvas>
+            <label class="cf-row"><span>Lightness</span><span class="rng"><input type="range" id="cfL" min="10" max="90" value="50"></span></label>
+            <label class="cf-row"><span>Closeness <output id="cfTolV"></output></span><span class="rng"><input type="range" id="cfTol" min="5" max="45" value="20"></span></label>
+            <div class="cf-pick"><span class="cf-now" id="cfNow"></span><input type="text" id="cfHex" value="#7f7f7f" maxlength="7" spellcheck="false" autocapitalize="off" aria-label="Hex code"><button class="btn pri" type="button" id="cfAdd">Add</button></div>
+            <div class="cf-sel" id="cfSel" aria-live="polite"></div>
+            <div class="cf-foot" id="cfFoot" hidden><button class="btn quiet sm" type="button" id="cfClear">Clear</button></div>
+          </div>
+        </div>
         <div class="dd" id="sortDD">
           <button class="dd-btn" id="sortBtn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="sortList"><span id="sortLabel">A to Z</span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <ul class="dd-list" id="sortList" role="listbox" aria-label="Sort" hidden>
@@ -201,16 +237,16 @@ const SAMPLES = [
   {url: 'https://www.bland.ai', name: 'Bland', tags: ['ai', 'voice', 'warm', 'sans-serif', 'mono'], note: 'Voice AI: a warm cream ground, a big tightly set sans headline, and a dark brick-red call to action.', colors: ['#f8f6ef', '#f3f1e9', '#d9c39a', '#151515', '#6d2c2f', '#d8441f'], shot: 'shots/bland.ai.webp', fonts: [{name: 'Söhne', role: 'Display & text', cls: 'sans-serif'}, {name: 'V7 Mono', role: 'Labels', cls: 'mono'}], weights: [300, 400, 500, 600]},
   {url: 'https://centralhq.com', name: 'Central', tags: ['hr', 'dark', 'type', 'display', 'sans-serif', 'mono'], note: 'Payroll and HR: a huge condensed uppercase headline in cream on near-black, monospace navigation, and one red button.', colors: ['#121212', '#efe5cd', '#524e47', '#c2baa6', '#e50000'], shot: 'shots/centralhq.com.webp', fonts: [{name: 'American Grotesk Condensed', role: 'Display', cls: 'display'}, {name: 'Söhne', role: 'Text', cls: 'sans-serif'}, {name: 'Söhne Mono', role: 'Navigation & buttons', cls: 'mono'}], weights: [400, 500, 600, 700]},
   {url: 'https://www.mindfort.ai', name: 'MindFort', tags: ['security', 'ascii', 'sans-serif', 'mono'], note: 'Security platform: a plain white page with orange ASCII characters scattering in from the edges and a big neutral grotesk headline.', colors: ['#ffffff', '#000000', '#272727', '#ff5815', '#f9ebe5'], shot: 'shots/mindfort.ai.webp', fonts: [{name: 'Arimo', role: 'Display', cls: 'sans-serif', gf: 'Arimo:wght@400..700'}, {name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'IBM Plex Mono', role: 'Code & ASCII art', cls: 'mono', gf: 'IBM+Plex+Mono:wght@100..700'}], weights: [400, 500, 700]},
-  {url: 'https://starbridge.ai', name: 'Starbridge', tags: ['govtech', 'gradient', 'sans-serif', 'serif'], note: 'Public-sector sales: a violet gradient hero holding a map of US contract locations and a floating product card.', colors: ['#fbfbfc', '#e2def2', '#a98fdc', '#9c5dcc', '#7a3bff', '#573d97', '#2f1470', '#1b1b1c'], shot: 'shots/starbridge.ai.webp', fonts: [{name: 'TWK Lausanne', role: 'Display & text', cls: 'sans-serif'}, {name: 'Newsreader', role: 'Accents', cls: 'serif', gf: 'Newsreader:wght@200..800'}], weights: [300, 400, 500, 600]},
+  {url: 'https://starbridge.ai', name: 'Starbridge', tags: ['govtech', 'gradient', 'sans-serif', 'serif'], note: 'Public-sector sales: a violet gradient hero holding a map of US contract locations and a floating product card.', colors: ['#fbfbfc', '#e2def2', '#9c5dcc', '#7a3bff', '#573d97', '#2f1470', '#1b1b1c', '#d6ff3e'], shot: 'shots/starbridge.ai.webp', fonts: [{name: 'TWK Lausanne', role: 'Display & text', cls: 'sans-serif'}, {name: 'Newsreader', role: 'Accents', cls: 'serif', gf: 'Newsreader:wght@200..800'}], weights: [300, 400, 500, 600]},
   {url: 'https://www.melius.com', name: 'Melius', tags: ['ai', 'creative', 'collage', 'serif', 'sans-serif', 'mono'], note: 'AI creative suite: a pale gray stage with generated images floating around a serif headline, and an orange call to action.', colors: ['#e3e3e3', '#0e0e0e', '#f04e23', '#fff78b', '#ffffff'], shot: 'shots/melius.com.webp', fonts: [{name: 'Reckless', role: 'Headlines', cls: 'serif'}, {name: 'Ease Standard', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Geist Mono', role: 'Labels', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [400, 500]},
   {url: 'https://science.xyz', name: 'Science', tags: ['medtech', 'photography', 'calm', 'sans-serif', 'mono'], note: 'Medical technology: a full-bleed landscape of sky, birds and hills, with small quiet type and one product card.', colors: ['#e0eefb', '#c6dff7', '#afbac1', '#7b9f63', '#51514a', '#ffffff'], shot: 'shots/science.xyz.webp', fonts: [{name: 'Plain', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Inconsolata', role: 'Labels', cls: 'mono', gf: 'Inconsolata:wght@200..900'}], weights: [200, 300, 400, 500, 700]},
   {url: 'https://www.etched.com', name: 'Etched', tags: ['hardware', 'dark', 'photography', 'sans-serif', 'mono'], note: 'AI chips: a full-bleed render looking up into a server rack of black cabling, under a monospace announcement bar.', colors: ['#070707', '#1d1d1e', '#2d2d2f', '#424143', '#ededed', '#ffffff'], shot: 'shots/etched.com.webp', fonts: [{name: 'Söhne', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Söhne Mono', role: 'Announcements', cls: 'mono'}], weights: [400, 500, 600, 700]},
-  {url: 'https://terac.com', name: 'Terac', tags: ['experts', 'blue', 'sans-serif', 'mono'], note: 'Expert network: a saturated electric-blue page with a lanyard ID badge dropping in above the headline.', colors: ['#0a06ff', '#7876f7', '#fafafb', '#ffffff', '#000000'], shot: 'shots/terac.com.webp', fonts: [{name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Geist Mono', role: 'Labels', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}, {name: 'Caveat', role: 'Handwritten notes', cls: 'display', gf: 'Caveat:wght@400..700'}], weights: [400, 500, 600, 700]},
-  {url: 'https://exa.ai', name: 'Exa', tags: ['developer', 'blue', 'serif', 'sans-serif', 'mono'], note: 'Search API: a deep ultramarine field with faint floating document icons, a serif headline and a product search box.', colors: ['#1818eb', '#0e13c7', '#00046a', '#7375e9', '#ffffff', '#1d1c1a'], shot: 'shots/exa.ai.webp', fonts: [{name: 'Martina Plantijn', role: 'Headlines', cls: 'serif'}, {name: 'ABC Diatype', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Paper Mono', role: 'Labels', cls: 'mono'}], weights: [300, 400, 500, 600]},
+  {url: 'https://terac.com', name: 'Terac', tags: ['experts', 'sans-serif', 'mono'], note: 'Expert network: a saturated electric-blue page with a lanyard ID badge dropping in above the headline.', colors: ['#0a06ff', '#7876f7', '#fafafb', '#ffffff', '#000000'], shot: 'shots/terac.com.webp', fonts: [{name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Geist Mono', role: 'Labels', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}, {name: 'Caveat', role: 'Handwritten notes', cls: 'display', gf: 'Caveat:wght@400..700'}], weights: [400, 500, 600, 700]},
+  {url: 'https://exa.ai', name: 'Exa', tags: ['developer', 'serif', 'sans-serif', 'mono'], note: 'Search API: a deep ultramarine field with faint floating document icons, a serif headline and a product search box.', colors: ['#1818eb', '#0e13c7', '#00046a', '#7375e9', '#ffffff', '#1d1c1a'], shot: 'shots/exa.ai.webp', fonts: [{name: 'Martina Plantijn', role: 'Headlines', cls: 'serif'}, {name: 'ABC Diatype', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Paper Mono', role: 'Labels', cls: 'mono'}], weights: [300, 400, 500, 600]},
   {url: 'https://www.plasma.ai', name: 'Plasma', tags: ['ai', 'dark', 'minimal', 'sans-serif', 'mono'], note: 'AI lab: pure black with a light white grotesk headline and a field of small white dots rising from below.', colors: ['#000000', '#1a1a1a', '#878787', '#ececec', '#ffffff'], shot: 'shots/plasma.ai.webp', fonts: [{name: 'Neue Haas Grotesk Display', role: 'Headlines', cls: 'sans-serif'}, {name: 'Neue Haas Grotesk Text', role: 'Text', cls: 'sans-serif'}, {name: 'IBM Plex Mono', role: 'Labels', cls: 'mono', gf: 'IBM+Plex+Mono:wght@100..700'}], weights: [300, 400, 450, 500, 700]},
   {url: 'https://github.com', name: 'GitHub', tags: ['developer', 'product', 'illustration', 'sans-serif', 'mono'], note: 'Developer platform: a centred headline with an email sign-up, and the mascot peeking over a strip of product UI.', colors: ['#ffffff', '#f2f4f1', '#1f2328', '#59636e', '#398638', '#0550ae'], shot: 'shots/github.com.webp', fonts: [{name: 'Mona Sans', role: 'Text & UI', cls: 'sans-serif', gf: 'Mona+Sans:wght@200..900'}, {name: 'Mona Sans Mono', role: 'Code', cls: 'mono'}], weights: [400, 440, 480, 500, 600]},
   {url: 'https://cognition.com', name: 'Cognition', tags: ['ai', 'editorial', 'serif', 'sans-serif', 'mono'], note: 'AI lab: one editorial column of serif text on warm off-white, a tiny side index, and a grid of customer logos.', colors: ['#f7f6f5', '#edeceb', '#bfbfbf', '#626870', '#191919', '#b9a07a'], shot: 'shots/cognition.com.webp', fonts: [{name: 'STK Bureau Serif', role: 'Headlines & text', cls: 'serif'}, {name: 'NB International', role: 'UI', cls: 'sans-serif'}, {name: 'Geist Mono', role: 'Labels', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [400, 500, 600, 700]},
-  {url: 'https://rogo.com', name: 'Rogo', tags: ['finance', 'green', 'serif', 'sans-serif'], note: 'Finance AI: a deep green field with a fine dot grid and a large serif headline.', colors: ['#10372b', '#164033', '#1d4739', '#899f98', '#f5f4f2', '#ffffff'], shot: 'shots/rogo.com.webp', fonts: [{name: 'ABC Arizona Mix', role: 'Headlines', cls: 'serif'}, {name: 'ABC Diatype', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Inter', role: 'Product UI', cls: 'sans-serif', gf: 'Inter:wght@100..900'}], weights: [360, 380, 400, 480, 500]},
+  {url: 'https://rogo.com', name: 'Rogo', tags: ['finance', 'serif', 'sans-serif'], note: 'Finance AI: a deep green field with a fine dot grid and a large serif headline.', colors: ['#10372b', '#164033', '#1d4739', '#899f98', '#f5f4f2', '#ffffff'], shot: 'shots/rogo.com.webp', fonts: [{name: 'ABC Arizona Mix', role: 'Headlines', cls: 'serif'}, {name: 'ABC Diatype', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Inter', role: 'Product UI', cls: 'sans-serif', gf: 'Inter:wght@100..900'}], weights: [360, 380, 400, 480, 500]},
   {url: 'https://generalistai.com', name: 'Generalist', tags: ['robotics', 'dark', 'photography', 'sans-serif'], note: 'Robotics lab: a black page with a side index, a mosaic of robot-arm photos, and research highlights in boxed cards.', colors: ['#0a0a0a', '#2c2520', '#8e887d', '#ffffff', '#ff4200'], shot: 'shots/generalistai.com.webp', fonts: [{name: 'FK Grotesk Neue', role: 'Text & UI', cls: 'sans-serif'}], weights: [400, 500, 550, 600]},
   {url: 'https://ramp.com', name: 'Ramp', tags: ['fintech', 'product', 'neutral', 'sans-serif', 'mono'], note: 'Spend management: a big plain headline, an email field with a lime button, and product screens on a dotted canvas.', colors: ['#ffffff', '#f8f6f4', '#d2cecb', '#1a1919', '#e4f222'], shot: 'shots/ramp.com.webp', fonts: [{name: 'Lausanne', role: 'Display & text', cls: 'sans-serif'}, {name: 'IBM Plex Sans', role: 'UI', cls: 'sans-serif', gf: 'IBM+Plex+Sans:wght@100..700'}, {name: 'IBM Plex Mono', role: 'Figures', cls: 'mono', gf: 'IBM+Plex+Mono:wght@100..700'}], weights: [300, 350, 400, 500, 600, 700]},
   {url: 'https://usul.com', name: 'Usul', tags: ['govtech', 'dark', 'sans-serif', 'mono'], note: 'Government contracting AI: a dark teal-black field of pixel dots forming a figure behind a large light headline.', colors: ['#0b191e', '#0d1c22', '#22333b', '#d7dcdd', '#ffffff'], shot: 'shots/usul.com.webp', fonts: [{name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Space Mono', role: 'Labels', cls: 'mono', gf: 'Space+Mono:wght@400;700'}, {name: 'Chakra Petch', role: 'Accents', cls: 'display', gf: 'Chakra+Petch:wght@300;400;500;600;700'}], weights: [300, 400, 500]},
@@ -219,10 +255,10 @@ const SAMPLES = [
   {url: 'https://poetic.com', name: 'Poetic', tags: ['ai', 'type', 'minimal', 'sans-serif'], note: 'Business automation: a huge black left-aligned headline on off-white, then big statistics in a row.', colors: ['#fdfdfc', '#e4e4e3', '#8e8e8e', '#030303', '#221fc3'], shot: 'shots/poetic.com.webp', fonts: [{name: 'Suisse Int’l', role: 'Display & text', cls: 'sans-serif'}], weights: [400, 500, 600, 700]},
   {url: 'https://mistral.ai', name: 'Mistral', tags: ['ai', 'pixel-art', 'warm', 'sans-serif', 'mono'], note: 'AI lab: an off-white page with pixel-art castles and a cat, yellow-to-red blocks stepping up the sides, and a centred grotesk headline.', colors: ['#fbfcf7', '#ffd800', '#ffaf01', '#ff8204', '#fa500f', '#e61300', '#1f1f1f'], shot: 'shots/mistral.ai.webp', fonts: [{name: 'ALT Mistral', role: 'Headlines & UI', cls: 'sans-serif'}, {name: 'Inter', role: 'Text', cls: 'sans-serif', gf: 'Inter:wght@100..900'}, {name: 'DM Mono', role: 'Code', cls: 'mono', gf: 'DM+Mono:wght@300;400;500'}], weights: [400, 500, 600]},
   {url: 'https://www.stewdio.ai', name: 'Stewdio', tags: ['creative', 'motion', 'product', 'sans-serif'], note: 'Motion-graphics tool: a left-aligned headline with inline app logos, over a product frame filled with soft cloudy sky.', colors: ['#ffffff', '#b6d0e4', '#6da2d7', '#436b9a', '#0d0d0d', '#ff7322', '#7aff85', '#45daff'], shot: 'shots/stewdio.ai.webp', fonts: [{name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Plus Jakarta Sans', role: 'Accents', cls: 'sans-serif', gf: 'Plus+Jakarta+Sans:wght@200..800'}], weights: [300, 400, 500]},
-  {url: 'https://www.context.dev', name: 'Context.dev', tags: ['developer', 'dots', 'blue', 'sans-serif', 'display'], note: 'Web data API: a white page edged with blue pixel-dot drifts, a centred headline and a search box set in a bright blue frame.', colors: ['#ffffff', '#f4f6f9', '#b4c0db', '#2d58b7', '#2563eb', '#111827'], shot: 'shots/context.dev.webp', fonts: [{name: 'Rethink Sans', role: 'Text & UI', cls: 'sans-serif', gf: 'Rethink+Sans:wght@400..800'}, {name: 'Doto', role: 'Display', cls: 'display', gf: 'Doto:wght@100..900'}], weights: [400, 450, 600]},
+  {url: 'https://www.context.dev', name: 'Context.dev', tags: ['developer', 'dots', 'sans-serif', 'display'], note: 'Web data API: a white page edged with blue pixel-dot drifts, a centred headline and a search box set in a bright blue frame.', colors: ['#ffffff', '#f4f6f9', '#b4c0db', '#2d58b7', '#2563eb', '#111827'], shot: 'shots/context.dev.webp', fonts: [{name: 'Rethink Sans', role: 'Text & UI', cls: 'sans-serif', gf: 'Rethink+Sans:wght@400..800'}, {name: 'Doto', role: 'Display', cls: 'display', gf: 'Doto:wght@100..900'}], weights: [400, 450, 600]},
   {url: 'https://daedalus.com', name: 'Dædalus', tags: ['ai', 'dark', 'retro', 'display', 'mono'], note: 'AI lab: a CRT-style black screen with scanlines and glitch pixels, a huge extended wordmark and an emblem.', colors: ['#000000', '#0c0c0c', '#eaebd7', '#ffffff'], shot: 'shots/daedalus.com.webp', fonts: [{name: 'Geist', role: 'Display', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'System monospace', role: 'Text', cls: 'mono', system: true}], weights: [400, 600, 700]},
-  {url: 'https://icarusrobotics.com', name: 'Icarus', tags: ['space', 'illustration', 'blue', 'display', 'mono'], note: 'Space robotics: a deep blue sky with illustrated orbital robots, thin perspective lines and a wide-spaced display headline.', colors: ['#1d2553', '#232c65', '#24349a', '#233de2', '#434fb2', '#efecdd'], shot: 'shots/icarusrobotics.com.webp', fonts: [{name: 'Revetra', role: 'Display', cls: 'display'}, {name: 'Solaris', role: 'Text', cls: 'sans-serif'}, {name: 'Space Mono', role: 'Labels', cls: 'mono', gf: 'Space+Mono:wght@400;700'}], weights: [300, 400, 600, 700]},
-  {url: 'https://standout.work', name: 'Standout', tags: ['hiring', 'warm', 'green', 'serif', 'sans-serif'], note: 'AI talent agent: a serif headline in black and sage on cream, a green pill button, and stepped green bands under three explainer cards.', colors: ['#f8f6f0', '#e5f0e7', '#587264', '#367352', '#264a36', '#1c3326'], shot: 'shots/standout.work.webp', fonts: [{name: 'EB Garamond', role: 'Headlines', cls: 'serif', gf: 'EB+Garamond:wght@400..800'}, {name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Open Runde', role: 'UI accents', cls: 'sans-serif'}], weights: [400, 500, 600]},
+  {url: 'https://icarusrobotics.com', name: 'Icarus', tags: ['space', 'illustration', 'display', 'mono'], note: 'Space robotics: a deep blue sky with illustrated orbital robots, thin perspective lines and a wide-spaced display headline.', colors: ['#1d2553', '#232c65', '#24349a', '#233de2', '#434fb2', '#efecdd'], shot: 'shots/icarusrobotics.com.webp', fonts: [{name: 'Revetra', role: 'Display', cls: 'display'}, {name: 'Solaris', role: 'Text', cls: 'sans-serif'}, {name: 'Space Mono', role: 'Labels', cls: 'mono', gf: 'Space+Mono:wght@400;700'}], weights: [300, 400, 600, 700]},
+  {url: 'https://standout.work', name: 'Standout', tags: ['hiring', 'warm', 'serif', 'sans-serif'], note: 'AI talent agent: a serif headline in black and sage on cream, a green pill button, and stepped green bands under three explainer cards.', colors: ['#f8f6f0', '#e5f0e7', '#587264', '#367352', '#264a36', '#1c3326'], shot: 'shots/standout.work.webp', fonts: [{name: 'EB Garamond', role: 'Headlines', cls: 'serif', gf: 'EB+Garamond:wght@400..800'}, {name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Open Runde', role: 'UI accents', cls: 'sans-serif'}], weights: [400, 500, 600]},
   {url: 'https://www.autumn.ai', name: 'Autumn', tags: ['ai', 'dark', 'data', 'sans-serif', 'mono'], note: 'People-intelligence platform: a warm near-black page, a light grotesk headline, monospace buttons and live index counters beside a product window.', colors: ['#181716', '#100f0f', '#3c4450', '#8f867c', '#f0eeea', '#d86b23', '#4f9d69'], shot: 'shots/autumn.ai.webp', fonts: [{name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Geist Mono', role: 'Buttons & figures', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [360, 400, 500]},
   {url: 'https://www.trycardinal.com', name: 'Cardinal', tags: ['sales', 'warm', 'photography', 'serif', 'sans-serif'], note: 'AI revenue agents: a centred serif headline with the brand name in red, an email field, and a strip of joyful retro photos.', colors: ['#f8f7f3', '#fbf6ea', '#cdbcb1', '#000000', '#c3212e', '#9f3f47'], shot: 'shots/trycardinal.com.webp', fonts: [{name: 'Sentient', role: 'Headlines', cls: 'serif'}, {name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}], weights: [300, 400, 500]},
   {url: 'https://useslater.com', name: 'Slater', tags: ['film', 'photography', 'serif', 'sans-serif'], note: 'Freelance film crew tool: a serif headline beside a full-height sunset photo of a camera crane, with a bright blue call to action.', colors: ['#ffffff', '#fafafa', '#18111c', '#57514d', '#cba26e', '#0099ff'], shot: 'shots/useslater.com.webp', fonts: [{name: 'Gambetta', role: 'Headlines', cls: 'serif'}, {name: 'Switzer', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Geist', role: 'UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}], weights: [400, 500, 600, 700]},
@@ -230,11 +266,19 @@ const SAMPLES = [
   {url: 'https://hoplite.sh', name: 'Hoplite', tags: ['developer', 'ai', 'gradient', 'sans-serif', 'mono'], note: 'Coding agents: a pale gray page with an iridescent orange-violet light streak, a left-aligned headline and the desktop and phone apps below.', colors: ['#f6f6f6', '#ecebea', '#f9caaa', '#b89ba4', '#202020'], shot: 'shots/hoplite.sh.webp', fonts: [{name: 'Funnel Display', role: 'Display', cls: 'sans-serif', gf: 'Funnel+Display:wght@300..800'}, {name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Geist Mono', role: 'Code', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [400, 500, 600]},
   {url: 'https://www.lassie.ai', name: 'Lassie', tags: ['healthcare', 'photography', 'serif', 'sans-serif', 'mono'], note: 'Healthcare admin AI: a full-bleed close-up of hands at a keyboard with a centred serif headline, its second line in italics.', colors: ['#a5a7a1', '#916d58', '#795b4a', '#ffffff', '#222a2e', '#ff740a'], shot: 'shots/lassie.ai.webp', fonts: [{name: 'ABC Marist', role: 'Headlines', cls: 'serif'}, {name: 'DM Sans', role: 'Text & UI', cls: 'sans-serif', gf: 'DM+Sans:wght@100..1000'}, {name: 'DM Mono', role: 'Labels', cls: 'mono', gf: 'DM+Mono:wght@300;400;500'}], weights: [400, 500, 600]},
   {url: 'https://www.heyclicky.com', name: 'heyclicky', tags: ['ai', 'playful', 'collage', 'sans-serif', 'serif', 'mono'], note: 'AI desktop buddy: a giant lowercase wordmark surrounded by a scattered collage of app windows, stickers and kaomoji.', colors: ['#f5f5f5', '#d4d8cf', '#635f55', '#000000', '#1b49ed', '#6fb5f6', '#e7f0ff'], shot: 'shots/heyclicky.com.webp', fonts: [{name: 'Inter', role: 'Text & UI', cls: 'sans-serif', gf: 'Inter:wght@100..900'}, {name: 'Instrument Serif', role: 'Accents', cls: 'serif', gf: 'Instrument+Serif'}, {name: 'Geist Mono', role: 'Labels', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [400, 500, 600]},
-  {url: 'https://www.chemistry.vc', name: 'Chemistry', tags: ['venture', 'photography', 'purple', 'sans-serif', 'mono'], note: 'Venture firm: a purple and green ink cloud blooming over pale gray, with a purple grotesk headline and monospace navigation.', colors: ['#dedede', '#d5d7d3', '#cad7b8', '#4b1aff', '#6e64a7', '#513fa5', '#251f69', '#a6ff15'], shot: 'shots/chemistry.vc.webp', fonts: [{name: 'Sequel Sans Headline', role: 'Headlines', cls: 'sans-serif'}, {name: 'Sequel Sans', role: 'Text', cls: 'sans-serif'}, {name: 'Roboto Mono', role: 'Navigation', cls: 'mono', gf: 'Roboto+Mono:wght@100..700'}], weights: [400]},
+  {url: 'https://www.chemistry.vc', name: 'Chemistry', tags: ['venture', 'photography', 'sans-serif', 'mono'], note: 'Venture firm: a purple and green ink cloud blooming over pale gray, with a purple grotesk headline and monospace navigation.', colors: ['#dedede', '#d5d7d3', '#cad7b8', '#4b1aff', '#6e64a7', '#513fa5', '#251f69', '#a6ff15'], shot: 'shots/chemistry.vc.webp', fonts: [{name: 'Sequel Sans Headline', role: 'Headlines', cls: 'sans-serif'}, {name: 'Sequel Sans', role: 'Text', cls: 'sans-serif'}, {name: 'Roboto Mono', role: 'Navigation', cls: 'mono', gf: 'Roboto+Mono:wght@100..700'}], weights: [400]},
   {url: 'https://solcoa.com', name: 'Solcoa', tags: ['industrial', 'minimal', 'halftone', 'sans-serif'], note: 'Rare-earth metals: almost entirely white, with one halftone-dotted metal disc in the centre and tiny corner navigation.', colors: ['#ffffff', '#e0e1e2', '#a9acad', '#7f8081', '#4f5153', '#000000'], shot: 'shots/solcoa.com.webp', fonts: [{name: 'Riforma LL', role: 'Text & UI', cls: 'sans-serif'}], weights: [400]},
   {url: 'https://www.wafer.ai', name: 'Wafer', tags: ['ai', 'developer', 'calm', 'sans-serif', 'mono'], note: 'AI inference: a soft sage sky with dithered clouds, a light centred headline and a throughput line graph annotated in monospace.', colors: ['#97aba9', '#a4b5b1', '#bec2b2', '#dcd5c0', '#555e5c', '#ffffff'], shot: 'shots/wafer.ai.webp', fonts: [{name: 'Space Grotesk', role: 'Display', cls: 'sans-serif', gf: 'Space+Grotesk:wght@300..700'}, {name: 'Archivo', role: 'Text & UI', cls: 'sans-serif', gf: 'Archivo:wght@100..900'}, {name: 'Space Mono', role: 'Labels & data', cls: 'mono', gf: 'Space+Mono:wght@400;700'}], weights: [400, 450, 500, 600]},
   {url: 'https://forus.com/company', name: 'Forus', tags: ['healthcare', 'dark', 'serif', 'sans-serif', 'mono'], note: 'Medication access AI: a near-black page with a centred white serif headline, a pale call to action and a dotted line drawing below.', colors: ['#141212', '#2a2626', '#444141', '#a5a4a2', '#e5e1d9', '#ffffff'], shot: 'shots/forus.com.webp', fonts: [{name: 'Rosart', role: 'Headlines', cls: 'serif'}, {name: 'ABC Diatype', role: 'Text & UI', cls: 'sans-serif'}, {name: 'ABC Diatype Mono', role: 'Labels', cls: 'mono'}], weights: [400, 500, 600]},
-  {url: 'https://runner.now', name: 'Runner', tags: ['ai', 'warm', 'serif', 'sans-serif', 'mono'], note: 'Customer-service agents: a solid rust-brown page ruled into columns, with a white serif headline and numbered steps.', colors: ['#582e22', '#4e271c', '#704c42', '#ffffff'], shot: 'shots/runner.now.webp', fonts: [{name: 'Exposure', role: 'Headlines', cls: 'serif'}, {name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Fragment Mono', role: 'Labels', cls: 'mono', gf: 'Fragment+Mono'}], weights: [400, 500, 600]}
+  {url: 'https://runner.now', name: 'Runner', tags: ['ai', 'warm', 'serif', 'sans-serif', 'mono'], note: 'Customer-service agents: a solid rust-brown page ruled into columns, with a white serif headline and numbered steps.', colors: ['#582e22', '#4e271c', '#704c42', '#ffffff'], shot: 'shots/runner.now.webp', fonts: [{name: 'Exposure', role: 'Headlines', cls: 'serif'}, {name: 'Geist', role: 'Text & UI', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Fragment Mono', role: 'Labels', cls: 'mono', gf: 'Fragment+Mono'}], weights: [400, 500, 600]},
+  {url: 'https://37signals.com/00', name: '37signals', tags: ['software', 'type', 'editorial', 'sans-serif', 'mono'], note: 'Makers of Basecamp and HEY: a solid page of large white text with underlined links, numbered like a table of contents. The page colour is picked at random from 12 theme colours on each visit.', colors: ['#f0b103', '#f87917', '#ec4343', '#cc3d33', '#f467c7', '#cf6fb6', '#be52ff', '#8b77ff', '#0064e6', '#00aac2', '#299850', '#9aa200', '#ffffff'], shot: 'shots/37signals.com.webp', fonts: [{name: 'Lab Grotesque', role: 'Display & text', cls: 'sans-serif'}, {name: 'Lab Grotesque Mono', role: 'Numbers', cls: 'mono'}], weights: [400, 500, 700]},
+  {url: 'https://www.letter.company', name: 'The Letter Company', tags: ['ai', 'pattern', 'playful', 'mono'], note: 'Websites built by agents: a dense confetti of small coloured shapes behind a white card with a serif logo and monospace text.', colors: ['#ffffff', '#9dd2f4', '#9fb0db', '#b9f4ea', '#edd794', '#e2a290', '#c76b4d', '#222122'], shot: 'shots/letter.company.webp', fonts: [{name: 'System monospace', role: 'Text', cls: 'mono', system: true}], weights: [400]},
+  {url: 'https://www.uselemma.ai', name: 'Lemma', tags: ['ai', 'developer', 'wireframe', 'sans-serif', 'mono'], note: 'AI agent monitoring: a light gray page with thin violet wireframe diagrams floating around a navy headline, under a violet announcement bar.', colors: ['#f2f2f2', '#e6e4f2', '#9c91de', '#755cfe', '#63618a', '#1d1956'], shot: 'shots/uselemma.ai.webp', fonts: [{name: 'Britti Sans', role: 'Headlines', cls: 'sans-serif'}, {name: 'Lato', role: 'Text', cls: 'sans-serif', gf: 'Lato:wght@300;400;700;900'}, {name: 'IBM Plex Mono', role: 'Labels', cls: 'mono', gf: 'IBM+Plex+Mono:wght@100..700'}], weights: [400, 500, 600]},
+  {url: 'https://www.ycombinator.com', name: 'Y Combinator', tags: ['venture', 'editorial', 'serif', 'sans-serif'], note: 'Startup accelerator: a cream page with a centred serif headline, half in italics, a footnoted quote, and the orange Y in the navigation.', colors: ['#f5f5ee', '#eaeae3', '#c9c8c1', '#716b62', '#16140f', '#ff6600'], shot: 'shots/ycombinator.com.webp', fonts: [{name: 'Source Serif 4', role: 'Headlines & quotes', cls: 'serif', gf: 'Source+Serif+4:wght@200..900'}, {name: 'Avenir', role: 'Text & UI', cls: 'sans-serif'}], weights: [200, 300, 400, 500, 600]},
+  {url: 'https://www.joinef.com', name: 'Entrepreneurs First', tags: ['venture', 'type', 'serif', 'sans-serif'], note: 'Founder programme: a saturated violet field with orange serif capitals, large serif body text and bracketed navigation labels.', colors: ['#6300dd', '#8847e1', '#ff7448', '#dfeaea', '#1d0040', '#ffffff'], shot: 'shots/joinef.com.webp', fonts: [{name: 'PS Times', role: 'Headlines & text', cls: 'serif'}, {name: 'Neue Haas Grotesk Display', role: 'UI & labels', cls: 'sans-serif'}], weights: [400, 600, 700]},
+  {url: 'https://www.anduril.com', name: 'Anduril', tags: ['defense', 'dark', 'type', 'photography', 'sans-serif'], note: 'Defense technology: a black page with an amber silhouette photo behind a huge uppercase grotesk headline and a typewriter-style detail line.', colors: ['#000000', '#1e1a15', '#5b5147', '#9a6322', '#a87a43', '#dad9d7', '#ffffff'], shot: 'shots/anduril.com.webp', fonts: [{name: 'Helvetica Now Display', role: 'Headlines & text', cls: 'sans-serif'}, {name: 'Elios', role: 'Details', cls: 'display'}], weights: [400, 500, 700]},
+  {url: 'https://shield.ai', name: 'Shield AI', tags: ['defense', 'dark', 'photography', 'sans-serif'], note: 'Autonomous aircraft: a dark render of a camouflage drone filling the screen, spaced-out uppercase navigation and a muted oxblood contact button.', colors: ['#09090a', '#141415', '#1f1f22', '#313137', '#4e5158', '#402a28', '#ffffff'], shot: 'shots/shield.ai.webp', fonts: [{name: 'Kern Standard', role: 'Text & UI', cls: 'sans-serif'}], weights: [400]},
+  {url: 'https://www.palantir.com', name: 'Palantir', tags: ['defense', 'software', 'photography', 'sans-serif'], note: 'Data platform: a full-bleed hazy photo of parachutes dropping supplies, a dark navy announcement bar and one white button.', colors: ['#1f1f2b', '#0b0401', '#302c2b', '#515049', '#8c8c83', '#acaca2', '#ffffff'], shot: 'shots/palantir.com.webp', fonts: [{name: 'Alliance No.1', role: 'Text & UI', cls: 'sans-serif'}, {name: 'Alliance No.2', role: 'Headlines', cls: 'sans-serif'}], weights: [400, 600, 700]}
 ];
 
 const now = Date.now();
@@ -252,8 +296,19 @@ SAMPLES.forEach(x => { if (!S.items.some(it => it.url === x.url)) S.items.push({
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); return true; } catch (e) { toast('Browser storage is full. Remove a screenshot or download a backup.', true); return false; } };
 save();
 
-let tag = null, editing = null, shot = null;
+const tagSel = new Set();   // selected tags; a site must have all of them
+let editing = null, shot = null;
 const open = new Set();   // rows showing their details
+// Colour filter: chosen colours, and how close (CIE76 ΔE in Lab space) a site's palette colour must be to count.
+const CF = {sel: [], tol: 20};
+const lab = hex => {
+  let [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v > .04045 ? ((v + .055) / 1.055) ** 2.4 : v / 12.92);
+  const f = t => t > 216 / 24389 ? Math.cbrt(t) : (24389 / 27 * t + 16) / 116;
+  const x = f((r * .4124 + g * .3576 + b * .1805) / .95047), y = f(r * .2126 + g * .7152 + b * .0722), z = f((r * .0193 + g * .1192 + b * .9505) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+};
+const dE = (a, b) => { const p = lab(a), q = lab(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+const colorMatch = it => CF.sel.every(c => (it.colors || []).some(p => dE(c, p) <= CF.tol));
 const FALLBACK = {'sans-serif': 'ui-sans-serif, system-ui, sans-serif', serif: 'ui-serif, Georgia, serif', mono: 'ui-monospace, Menlo, monospace', display: 'ui-sans-serif, system-ui, sans-serif'};
 const stack = f => [!f.system && f.local && `"${f.local}"`, !f.system && f.gf && `"${f.family || f.name}"`, FALLBACK[f.cls] || FALLBACK['sans-serif']].filter(Boolean).join(', ').replace(/[^\w\s",.-]/g, '');
 const loaded = new Set();
@@ -285,7 +340,7 @@ const words = () => $('q').value.toLowerCase().split(/\s+/).filter(Boolean);
 
 function visible() {
   const w = words();
-  let list = S.items.filter(it => (!tag || it.tags.includes(tag)) && w.every(x => (it.name + ' ' + host(it.url) + ' ' + it.tags.join(' ') + ' ' + (it.note || '') + ' ' + (it.colors || []).join(' ')).toLowerCase().includes(x)));
+  let list = S.items.filter(it => [...tagSel].every(t => it.tags.includes(t)) && colorMatch(it) && w.every(x => (it.name + ' ' + host(it.url) + ' ' + it.tags.join(' ') + ' ' + (it.note || '') + ' ' + (it.colors || []).join(' ')).toLowerCase().includes(x)));
   if (S.sort === 'az') list.sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity: 'base'}));
   else list.sort((a, b) => S.sort === 'old' ? a.added - b.added : b.added - a.added);
   return list;
@@ -294,13 +349,15 @@ function visible() {
 function render() {
   const counts = {};
   for (const it of S.items) for (const t of it.tags) counts[t] = (counts[t] || 0) + 1;
-  if (tag && !counts[tag]) tag = null;
+  for (const t of [...tagSel]) if (!counts[t]) tagSel.delete(t);
   const tags = Object.keys(counts).sort((a, b) => a.localeCompare(b));
-  $('tagList').innerHTML = `<button class="tag-btn" type="button" data-tag="" aria-pressed="${!tag}">All sites<span>${S.items.length}</span></button>` +
-    tags.map(t => `<button class="tag-btn" type="button" data-tag="${esc(t)}" aria-pressed="${tag === t}">${esc(t)}<span>${counts[t]}</span></button>`).join('');
+  $('tagList').innerHTML = `<button class="tag-btn" type="button" data-tag="" aria-pressed="${!tagSel.size}">All sites<span>${S.items.length}</span></button>` +
+    tags.map(t => `<button class="tag-btn" type="button" data-tag="${esc(t)}" aria-pressed="${tagSel.has(t)}">${esc(t)}<span>${counts[t]}</span></button>`).join('');
   const list = visible();
   const n = list.length, tot = S.items.length;
+  $('clearAll').hidden = !tagSel.size && !CF.sel.length && !$('q').value.trim();
   $('count').textContent = n === tot ? `${tot} site${tot === 1 ? '' : 's'}` : `${n} of ${tot} sites`;
+  if (!n && tot) $('grid').innerHTML = `<div class="state" style="grid-column:1/-1">No site matches ${CF.sel.length ? 'those colours' : 'that search or those tags'}${CF.sel.length ? '. Try a lower closeness or fewer colours.' : '.'}</div>`;
   $('grid').innerHTML = list.length ? list.map(it => {
     const h = host(it.url);
     const ex = open.has(it.id), cs = it.colors || [];
@@ -308,7 +365,7 @@ function render() {
       <button class="row" type="button" data-toggle="${esc(it.id)}" aria-expanded="${ex}" aria-controls="b-${esc(it.id)}">
         <span class="name">${esc(it.name)}</span><span class="dom">${esc(h)}</span>
         ${it.tags.length ? `<span class="rtags">${it.tags.map(t => `<span>${esc(t)}</span>`).join('')}</span>` : ''}
-        ${cs.length ? `<span class="strip" aria-hidden="true">${cs.map(c => `<i style="background:${esc(c)}"></i>`).join('')}</span>` : ''}
+        ${cs.length ? `<span class="strip" aria-hidden="true">${cs.map(c => `<i style="background:${esc(c)}${cs.length > 8 ? `;width:${Math.max(6, Math.floor(96 / cs.length))}px` : ''}"></i>`).join('')}</span>` : ''}
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <div class="body${it.shot ? '' : ' noshot'}" id="b-${esc(it.id)}"${ex ? '' : ' hidden'}>
@@ -322,7 +379,7 @@ function render() {
         </div>
       </div>
     </article>`;
-  }).join('') : `<div class="state" style="grid-column:1/-1">${tot ? 'No site matches that search or tag.' : 'No sites yet. Add the first one.'}</div>`;
+  }).join('') : `<div class="state" style="grid-column:1/-1">${tot ? 'No site matches that search or those tags.' : 'No sites yet. Add the first one.'}</div>`;
 }
 
 let tt, undoTo = null;
@@ -353,7 +410,7 @@ $('q').addEventListener('keydown', e => { if (e.key === 'Escape') { $('q').value
 addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('q').focus(); $('q').select(); } });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-tag]');
-  if (b && !b.closest('.dd-list')) { const t = b.dataset.tag; tag = t && tag !== t ? t : null; render(); }
+  if (b && !b.closest('.dd-list')) { const t = b.dataset.tag; if (!t) tagSel.clear(); else tagSel.has(t) ? tagSel.delete(t) : tagSel.add(t); render(); }
 });
 
 // Dropdown / menu behaviour (rule 1): click or arrows to open, arrows to move, Enter to pick, Esc or outside click to close.
@@ -379,6 +436,75 @@ function menu(wrapId, btnId, listId, onPick, selected) {
   list.addEventListener('mousemove', e => { const li = e.target.closest('li'); if (li) setAct(items.indexOf(li)); });
   list.addEventListener('click', e => { const li = e.target.closest('li'); if (li) pick(items.indexOf(li)); });
 }
+{
+  const btn = $('colorBtn'), panel = $('colorPanel'), wrap = $('colorDD'), cv = $('wheel'), ctx = cv.getContext('2d');
+  let hue = 0, sat = 0, cur = '#7f7f7f';
+  const hsl2hex = (h, s, l) => {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+    const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+    return '#' + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, '0')).join('');
+  };
+  const hex2hsl = hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    let h = 0, s = 0;
+    if (d) { s = d / (1 - Math.abs(2 * l - 1)); h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360; }
+    return [h, s * 100, l * 100];
+  };
+  const setP = r => r.parentElement.style.setProperty('--p', (r.value - r.min) / (r.max - r.min));
+  function draw() {
+    const W = cv.width, R = W / 2, img = ctx.createImageData(W, W), L = +$('cfL').value;
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const dx = x - R + .5, dy = y - R + .5, d = Math.hypot(dx, dy), i = (y * W + x) * 4;
+      if (d > R) continue;
+      const h = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360, hx = hsl2hex(h, Math.min(100, d / R * 100), L);
+      img.data[i] = parseInt(hx.slice(1, 3), 16); img.data[i + 1] = parseInt(hx.slice(3, 5), 16); img.data[i + 2] = parseInt(hx.slice(5, 7), 16); img.data[i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+    const a = (hue - 90) * Math.PI / 180, rr = sat / 100 * R;
+    ctx.beginPath(); ctx.arc(R + Math.cos(a) * rr, R + Math.sin(a) * rr, 6, 0, 7); ctx.lineWidth = 2; ctx.strokeStyle = L > 60 ? '#000' : '#fff'; ctx.stroke();
+  }
+  const setCur = (hex, fromText) => { cur = hex; $('cfNow').style.background = hex; if (!fromText) $('cfHex').value = hex; };
+  const pickAt = e => {
+    const b = cv.getBoundingClientRect(), R = b.width / 2, dx = e.clientX - b.left - R, dy = e.clientY - b.top - R;
+    hue = (Math.atan2(dy, dx) * 180 / Math.PI + 450) % 360; sat = Math.min(100, Math.hypot(dx, dy) / R * 100);
+    setCur(hsl2hex(hue, sat, +$('cfL').value)); draw();
+  };
+  let dragging = false;
+  cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); pickAt(e); });
+  cv.addEventListener('pointermove', e => { if (dragging) pickAt(e); });
+  cv.addEventListener('pointerup', () => { dragging = false; });
+  cv.addEventListener('dblclick', () => add(cur));
+  $('cfL').addEventListener('input', e => { setP(e.target); setCur(hsl2hex(hue, sat, +e.target.value)); draw(); });
+  $('cfHex').addEventListener('input', e => {
+    const v = e.target.value.trim(), m = v.match(/^#?([0-9a-f]{3}|[0-9a-f]{6})$/i);
+    if (!m) return;
+    const hx = '#' + (m[1].length === 3 ? [...m[1]].map(c => c + c).join('') : m[1]).toLowerCase();
+    [hue, sat] = hex2hsl(hx); const l = hex2hsl(hx)[2]; $('cfL').value = Math.max(10, Math.min(90, Math.round(l))); setP($('cfL'));
+    setCur(hx, true); draw();
+  });
+  $('cfHex').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); add(cur); } });
+  $('cfTol').addEventListener('input', e => { setP(e.target); CF.tol = +e.target.value; $('cfTolV').value = CF.tol; render(); });
+  const showSel = () => {
+    $('cfSel').innerHTML = CF.sel.map(c => `<button type="button" data-rm="${esc(c)}" title="Remove ${esc(c)}"><i style="background:${esc(c)}"></i>${esc(c)} ×</button>`).join('');
+    $('colorChips').innerHTML = CF.sel.map(c => `<i style="background:${esc(c)}"></i>`).join('');
+    $('cfFoot').hidden = !CF.sel.length;
+    $('colorLabel').textContent = CF.sel.length ? `${CF.sel.length} colour${CF.sel.length === 1 ? '' : 's'}` : 'Colours';
+  };
+  function add(hx) { if (!CF.sel.includes(hx) && CF.sel.length < 6) { CF.sel.push(hx); showSel(); render(); } }
+  $('cfAdd').addEventListener('click', () => add(cur));
+  $('cfSel').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { CF.sel = CF.sel.filter(c => c !== b.dataset.rm); showSel(); render(); } });
+  $('cfClear').addEventListener('click', () => { CF.sel = []; showSel(); render(); });
+  const show = () => { panel.hidden = false; wrap.dataset.open = ''; btn.setAttribute('aria-expanded', 'true'); draw(); };
+  const hide = () => { panel.hidden = true; delete wrap.dataset.open; btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', () => panel.hidden ? show() : hide());
+  document.addEventListener('pointerdown', e => { if (!panel.hidden && !wrap.contains(e.target)) hide(); });
+  panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); hide(); btn.focus(); } });
+  btn.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  setP($('cfL')); setP($('cfTol')); $('cfTolV').value = CF.tol; setCur(cur);
+  addEventListener('cf-reset', showSel);
+}
+$('clearAll').addEventListener('click', () => { tagSel.clear(); CF.sel = []; $('q').value = ''; window.dispatchEvent(new Event('cf-reset')); render(); });
 const SORTS = {new: 'Newest first', old: 'Oldest first', az: 'A to Z'};
 menu('sortDD', 'sortBtn', 'sortList', li => { S.sort = li.dataset.v; save(); $('sortLabel').textContent = SORTS[S.sort]; render(); }, () => S.sort);
 // A to Z is the default; browsers that saved the old default switch over once.
