@@ -1,0 +1,15 @@
+# Design tools
+
+Small in-browser design tools. Static HTML, no build step, hosted on GitHub Pages.
+
+Live: https://wafu1029.github.io/design-tools/
+
+| Tool | Path | What it does |
+|---|---|---|
+| PNG to ASCII | [`ascii/`](ascii/) | Image to ASCII or braille art, with copy formats (plain, code block, rich monospace) that paste intact, plus a paste check. |
+
+## Adding a tool
+
+1. Make a folder: `my-tool/index.html` (self-contained HTML).
+2. Add a card to the root `index.html` and a row to this table.
+3. Push to `main`. Pages redeploys in about a minute.
