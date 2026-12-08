@@ -13,3 +13,10 @@ Reference: `.dd` in [`ascii/index.html`](ascii/index.html), modeled on `TimeRang
 - **Set it once, use the token.** Layout gaps and container padding reference `var(--gap)`, never a hard-coded value, so the whole page changes together.
 
 Reference: `.app`, `.rail`, `.stage`, `.drop`, `.sheet` in [`ascii/index.html`](ascii/index.html).
+
+## 3. No eyebrows
+
+- **Never put an eyebrow above a heading.** No small label, kicker, overline or category tag sitting above a title, whatever its styling (uppercase, tracked, monospace, coloured, tiny). The heading is the first thing in its section.
+- **Move the information or cut it.** If the label carries real meaning (a count, a status, a section number), set it beside the heading or in the text below it. If it only decorates, delete it.
+
+Reference: rule cards on [`spec/index.html`](spec/index.html) put "Rule 1" after the title, never above it.

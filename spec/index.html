@@ -15,6 +15,8 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--gray-bg-1);color:var(--ink);font:15px/1.55 var(--font-sans);letter-spacing:var(--tracking)}
 .top h1 a{color:inherit;text-decoration:none}
+/* This page tops out at medium (500): headings, bold text and buttons included. */
+.top h1,b,strong,th,h2,h3{font-weight:500}
 main{padding:14px max(2vw,16px) 40px}
 code{font:13px var(--font-mono);letter-spacing:0;background:var(--gray-el-bg);border-radius:4px;padding:1px 5px}
 .rule a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--gray-border-hover)}
@@ -27,7 +29,7 @@ nav{position:sticky;top:var(--gap);display:grid;gap:4px;background:var(--gray-se
 .nrow:hover{background:var(--gray-el-bg-hover)}
 .nrow a{flex:1;display:flex;align-items:center;gap:10px;min-height:30px;padding:0 4px 0 12px;color:inherit;font-size:13px;font-weight:500;text-decoration:none;border-radius:var(--radius-tile)}
 .nrow a span{color:var(--mute);font-variant-numeric:tabular-nums;width:1.2em}
-.nrow button{flex:none;display:grid;place-items:center;width:30px;height:30px;margin-right:4px;border:0;border-radius:5px;background:transparent;color:inherit;cursor:pointer}
+.nrow button{flex:none;display:grid;place-items:center;width:22px;height:22px;margin-right:4px;border:0;border-radius:4px;background:transparent;color:inherit;cursor:pointer}
 .nrow button:hover{background:rgb(0 0 0/.06)}
 .nrow button svg{transform:rotate(-90deg)}
 .nrow button[aria-expanded=true] svg{transform:none}
@@ -35,19 +37,30 @@ nav{position:sticky;top:var(--gap);display:grid;gap:4px;background:var(--gray-se
 .nrow.on{background:var(--selected);color:var(--selected-text)}
 .nrow.on a span{color:inherit;opacity:.6}
 .nrow.on button:hover{background:rgb(255 255 255/.15)}
-.nsub{display:grid;gap:2px;padding:2px 0 4px 34px}
+/* Open item = CSI grouped button: the rule's pill grows into a #fafafa card, and its points sit as #fafafa
+   pills in a #f3f3f3 tray inset 4px from the card's edges, 4px apart. */
+.ni{border-radius:var(--radius-tile)}
+.ni.open{background:var(--gray-bg-2);padding-bottom:4px}
+.ni.open>.nrow:not(.on){background:transparent}
+.ni.open>.nrow:not(.on):hover{background:var(--gray-el-bg-hover)}
+.nsub{display:grid;gap:4px;margin:4px 4px 0;padding:4px;border-radius:6px;background:var(--gray-section)}
 .nsub[hidden]{display:none}
-.nsub a{display:block;padding:5px 10px;border-radius:5px;color:var(--mute);font-size:13px;line-height:1.35;text-decoration:none}
-.nsub a:hover{background:var(--gray-el-bg-hover);color:var(--ink)}
-.nsub a.on{color:var(--ink);background:var(--gray-bg-2)}
+.nsub a{display:block;padding:6px 10px;border-radius:5px;background:var(--gray-bg-2);color:var(--ink);font-size:13px;line-height:1.35;text-decoration:none}
+.nsub a:hover{background:var(--gray-el-bg-hover)}
+.nsub a.on,.nsub a.on:hover{background:var(--selected);color:var(--selected-text)}
+/* Selected and open: the card frame goes black; the gray tray and light point pills stay. */
+.ni.open.cur{background:var(--selected)}
 .main{display:grid;gap:var(--gap)}
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--gap);background:var(--gray-section);border-radius:var(--radius-panel);padding:var(--gap)}
 .bar .count{flex:1 1 140px;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
-.btn{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--font-sans);letter-spacing:var(--tracking);min-height:30px;padding:0 12px;border:0;border-radius:var(--radius-tile);background:var(--gray-bg-2);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:8px;font:500 13px var(--font-sans);letter-spacing:var(--tracking);min-height:30px;padding:0 12px;border:0;border-radius:var(--radius-tile);background:var(--gray-bg-2);color:var(--ink);cursor:pointer;white-space:nowrap}
 .btn:hover{background:var(--gray-el-bg-hover)}
 .btn.pri{background:var(--selected);color:var(--selected-text)}
 .btn.pri:hover{background:color-mix(in srgb,var(--selected) 88%,var(--selected-text))}
 .btn.quiet{font-weight:500;color:var(--mute)}
+.btn.sm{min-height:26px;padding:0 8px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:disabled:hover{background:var(--gray-bg-2)}
 #searchBtn{width:100%;justify-content:space-between;font-weight:500;color:var(--mute);padding:0 6px 0 12px;margin-bottom:6px}
 .nlist{display:grid;gap:4px}
 #searchBtn span{display:flex;align-items:center;gap:8px}
@@ -70,7 +83,18 @@ nav{position:sticky;top:var(--gap);display:grid;gap:4px;background:var(--gray-se
 .rule.off>:not(header){opacity:.45}
 .rule.off h2{color:var(--mute)}
 .rule ul{list-style:none;margin:0;padding:0;display:grid;gap:var(--gap)}
-.rule li{background:var(--gray-bg-2);border-radius:var(--radius-tile);padding:12px 14px;scroll-margin-top:var(--gap)}
+.rule li{display:flex;align-items:flex-start;gap:var(--gap);background:var(--gray-bg-2);border-radius:var(--radius-tile);padding:12px 14px;scroll-margin-top:var(--gap)}
+.rule li .pt{flex:1}
+/* Point actions show on hover or keyboard focus; always on touch screens. */
+.pacts{flex:none;display:flex;align-items:center;gap:4px;margin:-3px -6px 0 0;opacity:0}
+.rule li:hover .pacts,.rule li:focus-within .pacts,.pacts.show{opacity:1}
+@media(hover:none){.pacts{opacity:1}}
+.pacts .tag{font-size:12px;color:var(--mute);padding-right:4px}
+.rule li.editing{display:grid}
+.pedit{font:15px/1.5 var(--font-sans);letter-spacing:var(--tracking);color:var(--ink);background:var(--gray-el-bg);border:0;border-radius:5px;padding:8px 10px;width:100%;min-height:90px;resize:vertical}
+.pedit:focus-visible{outline:2px solid var(--selected);outline-offset:0}
+.rule li.editing .pacts{justify-content:flex-end;margin:0;opacity:1}
+.rule .empty{color:var(--mute);font-size:13px;padding:4px}
 .rule li strong{display:block;font-weight:500;margin-bottom:2px}
 .rule p{margin:0;padding:0 4px 4px;color:var(--mute);font-size:13px}
 .hit{animation:hit 1.4s ease-out}
@@ -118,7 +142,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
       <div class="bar">
         <span class="count" id="count" aria-live="polite"></span>
         <span class="toast" id="toast" role="status" aria-live="polite"></span>
-        <button class="btn quiet" id="restore" type="button" hidden>Restore defaults</button>
+        <button class="btn quiet sm" id="undo" type="button" hidden>Undo</button>
+        <button class="btn" id="restore" type="button" disabled>Reset defaults</button>
         <button class="btn" id="addBtn" type="button">Add rule</button>
         <div class="menu" id="exportMenu">
           <button class="btn pri" id="exportBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="exportList">Export<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -156,8 +181,10 @@ const CHEV = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"
 $('kbd').textContent = MAC ? '⌘K' : 'Ctrl K';
 
 // Visitor's own choices, kept in this browser: rules switched off, and rules they added.
-let S = {off: [], custom: []};
+let S = {off: [], custom: [], edits: {}};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+S.edits = S.edits || {};
+const changed = () => S.off.length || S.custom.length || Object.keys(S.edits).length;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 let base = [];
@@ -201,29 +228,40 @@ function parse(md) {
 }
 
 // Every rule, shared and custom, in alphabetical order; numbers follow that order.
-const all = () => [...base, ...S.custom.map(c => ({...c, custom: true, blocks: [{type: 'ul', items: c.items}]}))]
+// Shared rules get this browser's point edits applied (a null edit hides the point). Each point keeps a stable
+// key, rule id + its position in the original file, so edits survive reordering.
+const shared = r => {
+  let j = 0; const items = [];
+  for (const b of r.blocks) if (b.type === 'ul') for (const t of b.items) {
+    const key = `${r.id}:${j++}`, e = S.edits[key];
+    if (e !== null) items.push({key, text: e ?? t, orig: t, edited: e !== undefined});
+  }
+  return {...r, items, notes: r.blocks.filter(b => b.type === 'p').map(b => b.text)};
+};
+const all = () => [...base.map(shared), ...S.custom.map(c => ({...c, custom: true, items: c.items.map((t, j) => ({key: `${c.id}:${j}`, text: t})), notes: []}))]
   .sort((a, b) => a.title.localeCompare(b.title, undefined, {sensitivity: 'base'}));
 const isOn = r => !S.off.includes(r.id);
-const points = r => r.blocks.filter(b => b.type === 'ul').flatMap(b => b.items);
+const points = r => r.items.map(it => it.text);
+const findPoint = key => { for (const r of all()) { const it = r.items.find(x => x.key === key); if (it) return {r, it}; } return null; };
 
 function render() {
   const rules = all(), on = rules.filter(isOn);
   $('count').textContent = `${on.length} of ${rules.length} rule${rules.length === 1 ? '' : 's'} included`;
-  $('restore').hidden = !S.off.length && !S.custom.length;
+  $('restore').disabled = !changed();
   $('navList').innerHTML = rules.map((r, i) => {
     const pts = points(r), ex = open.has(r.id);
-    return `<div class="ni" data-id="${esc(r.id)}"><div class="nrow${isOn(r) ? '' : ' off'}">
+    return `<div class="ni${ex ? ' open' : ''}" data-id="${esc(r.id)}"><div class="nrow${isOn(r) ? '' : ' off'}">
       <a href="#${esc(r.id)}" data-go="${esc(r.id)}"><span>${i + 1}</span>${esc(r.title)}</a>
       ${pts.length ? `<button type="button" data-tog="${esc(r.id)}" aria-expanded="${ex}" aria-controls="sub-${esc(r.id)}" aria-label="${ex ? 'Hide' : 'Show'} points in ${esc(r.title)}">${CHEV}</button>` : ''}</div>
       <div class="nsub" id="sub-${esc(r.id)}"${ex ? '' : ' hidden'}>${pts.map((t, j) => `<a href="#${esc(r.id)}-p${j + 1}" data-go="${esc(r.id)}-p${j + 1}">${esc(lead(t))}</a>`).join('')}</div></div>`;
   }).join('');
   $('rules').innerHTML = rules.length ? rules.map((r, i) => {
-    let j = 0;
     return `<section class="rule${isOn(r) ? '' : ' off'}" id="${esc(r.id)}" aria-labelledby="h-${esc(r.id)}">
     <header><h2 id="h-${esc(r.id)}">${esc(r.title)}</h2><span class="tag">${r.custom ? 'Custom' : 'Rule'} ${i + 1}</span>
       <span class="acts">${r.custom ? `<button class="btn quiet" type="button" data-del="${esc(r.id)}">Delete</button>` : ''}
       <label class="sw">Include<input type="checkbox" role="switch" data-sw="${esc(r.id)}"${isOn(r) ? ' checked' : ''}></label></span></header>
-    ${r.blocks.map(b => b.type === 'ul' ? `<ul>${b.items.map(t => `<li id="${esc(r.id)}-p${++j}">${inline(t)}</li>`).join('')}</ul>` : `<p>${inline(b.text)}</p>`).join('')}
+    ${r.items.length ? `<ul>${r.items.map((it, j) => `<li id="${esc(r.id)}-p${j + 1}" data-key="${esc(it.key)}"><div class="pt">${inline(it.text)}</div><div class="pacts">${it.edited ? '<span class="tag">Edited</span>' : ''}<button class="btn quiet sm" type="button" data-edit="${esc(it.key)}">Edit</button><button class="btn quiet sm" type="button" data-pdel="${esc(it.key)}">Delete</button></div></li>`).join('')}</ul>` : '<p class="empty">No points left in this rule.</p>'}
+    ${r.notes.map(t => `<p>${inline(t)}</p>`).join('')}
   </section>`;
   }).join('') : '<div class="state">No rules yet. Add one.</div>';
   mark();
@@ -238,7 +276,7 @@ function mark() {
     for (const s of secs) if (s.getBoundingClientRect().top <= 120) cur = s.id;
     if (secs.length && scrollY > 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 2) cur = secs[secs.length - 1].id;
   }
-  for (const n of document.querySelectorAll('.ni')) n.firstElementChild.classList.toggle('on', n.dataset.id === cur);
+  for (const n of document.querySelectorAll('.ni')) { n.firstElementChild.classList.toggle('on', n.dataset.id === cur); n.classList.toggle('cur', n.dataset.id === cur); }
   for (const a of document.querySelectorAll('.nsub a')) a.classList.toggle('on', a.dataset.go === pt);
 }
 const unpin = () => { if (pin) { pin = null; mark(); } };
@@ -270,13 +308,20 @@ function toMarkdown() {
   const out = ['# Design rules', ''];
   all().filter(isOn).forEach((r, i) => {
     out.push(`## ${i + 1}. ${r.title}`, '');
-    for (const b of r.blocks) b.type === 'ul' ? out.push(...b.items.map(t => '- ' + t), '') : out.push(b.text, '');
+    if (r.items.length) out.push(...r.items.map(it => '- ' + it.text), '');
+    for (const t of r.notes) out.push(t, '');
   });
   return out.join('\n').trimEnd() + '\n';
 }
 
-let tt;
-const toast = (msg, bad) => { const t = $('toast'); t.textContent = msg; t.style.color = bad ? 'var(--red-text)' : ''; clearTimeout(tt); tt = setTimeout(() => t.textContent = '', 3500); };
+let tt, undoTo = null;
+const toast = (msg, bad, snapshot) => {
+  const t = $('toast'); t.textContent = msg; t.style.color = bad ? 'var(--red-text)' : '';
+  undoTo = snapshot || null; $('undo').hidden = !undoTo;
+  clearTimeout(tt); tt = setTimeout(() => { t.textContent = ''; $('undo').hidden = true; undoTo = null; }, snapshot ? 7000 : 3500);
+};
+const snap = () => JSON.stringify(S);
+$('undo').addEventListener('click', () => { if (!undoTo) return; S = JSON.parse(undoTo); save(); render(); toast('Undone.'); });
 
 async function doExport(kind) {
   const md = toMarkdown(), n = all().filter(isOn).length, what = `${n} rule${n === 1 ? '' : 's'}`;
@@ -321,7 +366,7 @@ async function doExport(kind) {
   const pal = $('pal'), q = $('q'), res = $('res');
   let hits = [], act = 0, back = null;
   const index = () => all().flatMap(r => [
-    {id: r.id, title: r.title, sub: `${points(r).length} point${points(r).length === 1 ? '' : 's'}${isOn(r) ? '' : ' · off'}`, text: (r.title + ' ' + r.blocks.map(b => b.type === 'ul' ? b.items.join(' ') : b.text).join(' ')).toLowerCase(), rule: true},
+    {id: r.id, title: r.title, sub: `${points(r).length} point${points(r).length === 1 ? '' : 's'}${isOn(r) ? '' : ' · off'}`, text: plain(r.title + ' ' + points(r).join(' ') + ' ' + r.notes.join(' ')).toLowerCase(), rule: true},
     ...points(r).map((t, j) => ({id: `${r.id}-p${j + 1}`, title: lead(t), sub: r.title, text: (r.title + ' ' + plain(t)).toLowerCase()}))
   ]);
   const setAct = i => {
@@ -364,16 +409,50 @@ $('rules').addEventListener('change', e => {
   S.off = e.target.checked ? S.off.filter(x => x !== id) : [...new Set([...S.off, id])];
   save(); render();
 });
+// Write a point's text: custom rules change in place; shared rules store an edit (null = deleted,
+// and an edit equal to the original is dropped).
+function setPoint(key, text) {
+  const [rid, j] = [key.slice(0, key.lastIndexOf(':')), +key.slice(key.lastIndexOf(':') + 1)];
+  const c = S.custom.find(x => x.id === rid);
+  if (c) { text === null ? c.items.splice(j, 1) : (c.items[j] = text); }
+  else {
+    const r = base.find(x => x.id === rid);
+    const orig = r ? r.blocks.filter(b => b.type === 'ul').flatMap(b => b.items)[j] : undefined;
+    if (text !== null && text === orig) delete S.edits[key]; else S.edits[key] = text;
+  }
+  save();
+}
+function editPoint(key) {
+  const li = document.querySelector(`li[data-key="${CSS.escape(key)}"]`), f = findPoint(key);
+  if (!li || !f) return;
+  li.classList.add('editing');
+  li.innerHTML = `<textarea class="pedit" aria-label="Edit point">${esc(f.it.text)}</textarea><div class="pacts show">${f.it.edited ? '<button class="btn quiet sm" type="button" data-revert="1">Revert to original</button>' : ''}<button class="btn quiet sm" type="button" data-cancel="1">Cancel</button><button class="btn pri sm" type="button" data-save="1">Save</button></div>`;
+  const ta = li.querySelector('textarea'); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const done = v => { if (v !== undefined) { const s0 = snap(); setPoint(key, v); render(); toast(v === null ? 'Point deleted.' : 'Point saved.', false, s0); } else render(); };
+  li.addEventListener('click', e => {
+    if (e.target.closest('[data-save]')) done(ta.value.trim() || null);
+    else if (e.target.closest('[data-cancel]')) done();
+    else if (e.target.closest('[data-revert]')) { delete S.edits[key]; save(); render(); toast('Point restored to the original.'); }
+  });
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); done(); }
+    else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); done(ta.value.trim() || null); }
+  });
+}
 $('rules').addEventListener('click', e => {
+  const ed = e.target.closest('[data-edit]'); if (ed) return editPoint(ed.dataset.edit);
+  const pd = e.target.closest('[data-pdel]');
+  if (pd) { const s0 = snap(), f = findPoint(pd.dataset.pdel); setPoint(pd.dataset.pdel, null); render(); return toast(`Deleted “${f ? lead(f.it.text) : 'point'}”.`, false, s0); }
   const id = e.target.closest('[data-del]')?.dataset.del; if (!id) return;
-  const r = S.custom.find(c => c.id === id);
+  const s0 = snap(), r = S.custom.find(c => c.id === id);
   S.custom = S.custom.filter(c => c.id !== id); S.off = S.off.filter(x => x !== id);
-  save(); render(); toast(`Deleted “${r ? r.title : 'rule'}”.`);
+  save(); render(); toast(`Deleted “${r ? r.title : 'rule'}”.`, false, s0);
 });
 $('restore').addEventListener('click', () => {
-  const had = S.custom.length;
-  S = {off: [], custom: []}; save(); render();
-  toast(had ? `Restored defaults and removed ${had} custom rule${had === 1 ? '' : 's'}.` : 'Restored defaults.');
+  if (!changed()) return;
+  const s0 = snap();
+  S = {off: [], custom: [], edits: {}}; save(); render();
+  toast('Reset to the default rules.', false, s0);
 });
 
 const form = $('addForm');
