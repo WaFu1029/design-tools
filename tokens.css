@@ -60,5 +60,5 @@ html { font-synthesis-weight: none; } /* never fake a heavier weight */
 :root[data-theme=dark], :root.dark { color-scheme: light; } /* forced light for now */
 
 /* Page header: every page in the series puts its title in the same place at the same size. */
-.top { padding: 16px max(2vw, 16px) var(--gap); }
+.top { padding: 32px max(2vw, 16px) var(--gap); }
 .top h1 { font-size: clamp(30px, 3vw, 40px); line-height: 1; letter-spacing: -.03em; margin: 0; font-weight: 600; }
