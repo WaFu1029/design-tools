@@ -14,13 +14,13 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--font-sa
 main{padding:0 max(2vw,16px) 40px}
 p.lede{color:var(--mute);margin:0 0 24px;max-width:55ch}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:var(--gap)}
-a.tool{display:grid;gap:var(--gap);align-content:start;background:var(--gray-section);border-radius:var(--radius-panel);padding:var(--gap);color:inherit;text-decoration:none}
+/* Cards share row tracks (subgrid), so previews, titles and descriptions line up across a row. */
+a.tool{display:grid;grid-row:span 3;grid-template-rows:subgrid;gap:var(--gap);background:var(--gray-section);border-radius:var(--radius-panel);padding:var(--gap);color:inherit;text-decoration:none}
 a.tool:hover{background:var(--gray-el-bg-hover)}
 a.tool:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-a.tool pre{display:grid;place-items:center;aspect-ratio:16/9;margin:0;font:clamp(11px,1.3vw,15px)/1.1 var(--font-mono);letter-spacing:0;background:repeating-linear-gradient(var(--pid-bg) 0 2.2em,transparent 2.2em 4.4em);padding:12px;border-radius:var(--radius-tile);overflow:hidden}
+a.tool pre{display:grid;place-items:center;margin:0;font:clamp(11px,1.3vw,15px)/1.1 var(--font-mono);letter-spacing:0;background:repeating-linear-gradient(var(--pid-bg) 0 2.2em,transparent 2.2em 4.4em);padding:2.2em 12px;border-radius:var(--radius-tile);overflow:hidden}
 a.tool b{font-size:22px;font-weight:500;line-height:1.2}
 a.tool span{color:var(--mute);font-size:16px;max-width:48ch}
-.soon{display:grid;place-items:center;background:var(--gray-section);border-radius:var(--radius-panel);color:var(--mute);min-height:240px;font-size:16px}
 </style>
 </head>
 <body>
@@ -29,19 +29,52 @@ a.tool span{color:var(--mute);font-size:16px;max-width:48ch}
   <p class="lede">Small browser tools that get the job done. Spawned from my own frustration.</p>
   <div class="grid">
     <a class="tool" href="ascii/">
-<pre aria-hidden="true">        .:-==+**##**+==-:.
-     :=*%@@@@@@@@@@@@@@%*=:
-   -*@@@%#*+=-::::-=+*#%@@@*-
-  +@@@*=:.            .:=*@@@+
-  #@@*.                  .*@@#
-  +@@@*=:.            .:=*@@@+
-   -*@@@%#*+=-::::-=+*#%@@@*-
-     :=*%@@@@@@@@@@@@@@%*=:</pre>
+<pre aria-hidden="true">    |                            .
+   -+-                ::
+    |                 ##
+                     +%%+               *
+                    -@%#%-
+                   .%%%###.
+                   #%%%##%*
+                  +@%%%###%+
+   .=++=+++++*****%%%%%#####===----------:.
+    :+%@@@@@@@@@@@%%%%%###*++++++++++++=-.
+       :+%%%%%%%%%%%%%%%#+++++++=====-.
+         .=#%%%%%%%%%%%*+++========:.
+            :*%%%###**+---======-.
+  .           =*****+++=-------:
+             .*****++++---------.
+             =****+++++==-------:     .
+            .***+++++=:.:-==-----.       +
+       *    +**+++-:.     .:-==--:
+           :#*+-:            .:--=.
+           +=:                  .:-</pre>
       <b>PNG to ASCII</b>
       <span>Image to text art that survives the paste into Slack, Discord, Docs, Figma or a terminal.</span>
     </a>
-    <div class="soon">More tools coming</div>
+    <a class="tool" href="spec/">
+<pre aria-hidden="true" id="specArt">  DESIGN RULES
+  ==============================
+  [1]  Dropdowns
+  [2]  Container spacing
+  ------------------------------
+  every tool here follows these</pre>
+      <b>Spec</b>
+      <span>A running list of design rules I like. Customizable and exportable.</span>
+    </a>
   </div>
 </main>
+<script>
+{
+// Keep the Spec card's list in step with DESIGN-RULES.md.
+const pre = document.getElementById('specArt');
+fetch('DESIGN-RULES.md', {cache: 'no-cache'}).then(r => r.ok ? r.text() : Promise.reject()).then(md => {
+  const rules = [...md.matchAll(/^## (?:(\d+)\.\s*)?(.+)$/gm)].map((m, i) => `  [${m[1] || i + 1}]  ${m[2].trim()}`);
+  if (!rules.length) return;
+  const w = Math.max(30, ...rules.map(r => r.length - 2));
+  pre.textContent = ['  DESIGN RULES', '  ' + '='.repeat(w), ...rules, '  ' + '-'.repeat(w), '  every tool here follows these'].join('\n');
+}).catch(() => {});
+}
+</script>
 </body>
 </html>

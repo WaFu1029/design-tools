@@ -44,7 +44,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 .dd-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dd-btn svg{flex:none}
 .dd[data-open] .dd-btn svg{transform:rotate(180deg)}
-.dd-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;border-radius:var(--radius-tile);background:var(--gray-bg-2);box-shadow:0 0 0 1px rgb(0 0 0/.05),0 8px 24px rgb(0 0 0/.08);max-height:320px;overflow:auto}
+.dd-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;border-radius:var(--radius-tile);background:var(--gray-bg-2);box-shadow:0 8px 24px rgb(0 0 0/.08);max-height:320px;overflow:auto}
 .dd-list[hidden]{display:none}
 .dd-opt{display:flex;align-items:center;gap:10px;min-height:28px;padding:5px 10px;border-radius:5px;font-size:13px;cursor:pointer}
 .dd-opt span{flex:1}
@@ -278,7 +278,6 @@ function show() {
   const len = [...text].length;
   const m = [`${S.cols} × ${lines.length} characters`, `${len.toLocaleString()} total`];
   const warn = [];
-  if (len > 2000) warn.push(`over Discord's 2,000 limit`);
   if (len > 40000) warn.push(`over Slack's 40,000 limit`);
   if (S.mode === 'ramp' && S.ws === 'space' && S.trail === 'trim') warn.push('trimmed lines can shift in apps that strip spaces');
   $('meta').innerHTML = m.map(x => `<span>${x}</span>`).join('') + warn.map(x => `<span class="w">${x}</span>`).join('');
