@@ -92,7 +92,7 @@ pre#out{margin:0;font-family:var(--font-mono);letter-spacing:0;white-space:pre;c
    the printout panel takes the rest of the height and the art is scaled to fit it. */
 /* Settings fill the panel height on laptop screens: every control is spaced evenly top to bottom
    (never closer than 6px), and section headings keep extra room above them so groups still read. */
-@media(min-width:821px){.rail{display:flex;flex-direction:column;justify-content:space-between;gap:6px}.grp{display:contents}.grp+.grp>.hd{margin-top:8px}}
+@media(min-width:821px){.rail{display:flex;flex-direction:column;justify-content:space-between;gap:6px}.grp{display:contents}.grp+.grp>:first-child{margin-top:8px}}
 @media(min-width:821px){html,body{height:100%}body{display:flex;flex-direction:column;overflow:hidden}.app{flex:1;min-height:0;align-items:stretch}.rail{overflow:auto}.stage{min-height:0}.sheet{flex:1;min-height:0}.paper{max-height:none;display:flex}pre#out{margin:auto;min-width:0}}
 @media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}.rail{order:2}.stage{order:1}.sheet{padding:var(--gap) 26px}}
 </style>
@@ -115,16 +115,14 @@ pre#out{margin:0;font-family:var(--font-mono);letter-spacing:0;white-space:pre;c
       <input type="text" id="custom" placeholder="Light to dense, e.g.  .,:;ox%#@" hidden>
     </div>
     <div class="grp">
-      <div class="hd"><b>Tone</b>
-        <label><span class="row">Brightness <output id="brightV"></output></span><span class="rng"><input type="range" id="bright" min="-50" max="50"></span></label></div>
+      <label><span class="row">Brightness <output id="brightV"></output></span><span class="rng"><input type="range" id="bright" min="-50" max="50"></span></label>
       <label><span class="row">Contrast <output id="contrastV"></output></span><span class="rng"><input type="range" id="contrast" min="-50" max="100"></span></label>
       <label><span class="row">Gamma <output id="gammaV"></output></span><span class="rng"><input type="range" id="gamma" min="40" max="250"></span></label>
       <label class="chk"><input type="checkbox" role="switch" id="dither"> Dithering</label>
       <label class="chk"><input type="checkbox" role="switch" id="dark"> For dark backgrounds</label>
     </div>
     <div class="grp">
-      <div class="hd"><b>Paste safety</b>
-        <label><span class="row">Cell aspect (w÷h) <output id="aspectV"></output></span><span class="rng"><input type="range" id="aspect" min="35" max="70"></span></label></div>
+      <label><span class="row">Cell aspect (w÷h) <output id="aspectV"></output></span><span class="rng"><input type="range" id="aspect" min="35" max="70"></span></label>
       <label>Line ends
         <select id="trail"><option value="pad">Pad every line to full width</option><option value="trim">Trim trailing blanks</option></select>
       </label>
