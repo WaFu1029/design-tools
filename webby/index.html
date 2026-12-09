@@ -836,7 +836,7 @@ function showQueue(text) {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   $('qList').innerHTML = lines.length ? lines.map(l => `<li class="${l.startsWith('#') ? 'flag' : ''}" title="${esc(l)}">${esc(l.replace(/^#\s*/, ''))}</li>`).join('') : '<li>The queue is empty.</li>';
   const n = lines.filter(l => !l.startsWith('#')).length;
-  $('qStatus').textContent = n ? `${n} waiting. They go live after the next hourly run on your Mac.` : 'Paste links and they’re added for you within the hour.';
+  $('qStatus').textContent = n ? `${n} waiting. They go live after the next daily run on your Mac.` : 'Paste links and they’re added for you within a day.';
 }
 async function refreshQueue() {
   const t = localStorage.getItem(GH_KEY);
