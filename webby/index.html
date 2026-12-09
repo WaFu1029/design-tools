@@ -146,9 +146,9 @@ nav{position:sticky;top:var(--gap);display:grid;gap:4px;background:var(--gray-se
 /* Add / edit form */
 form.edit{display:grid;grid-template-columns:minmax(0,1fr) 240px;gap:var(--gap);background:var(--gray-section);border-radius:var(--radius-panel);padding:var(--gap)}
 form.edit h2{grid-column:1/-1;margin:0;padding:4px 2px 0;font-size:16px}
-.fields{display:grid;gap:var(--gap)}
+.fields{display:grid;gap:var(--gap);align-content:start}
 form.edit label{display:grid;gap:4px;font-size:13px}
-form.edit input[type=text],form.edit input[type=url],form.edit textarea{font:16px/1.4 var(--font-sans);letter-spacing:var(--tracking);color:var(--ink);background:var(--gray-bg-2);border:0;border-radius:var(--radius-tile);padding:7px 12px;width:100%}
+form.edit input[type=text],form.edit input[type=url],form.edit input[type=password],form.edit textarea{font:16px/1.4 var(--font-sans);letter-spacing:var(--tracking);color:var(--ink);background:var(--gray-bg-2);border:0;border-radius:var(--radius-tile);padding:7px 12px;width:100%}
 form.edit textarea{min-height:76px;resize:vertical}
 .swatches.preview{justify-self:start}
 .shotdrop{position:relative;display:grid;place-items:center;aspect-ratio:16/10;padding:12px;border-radius:var(--radius-tile);background:var(--gray-bg-2);color:var(--mute);font-size:13px;text-align:center;cursor:pointer;overflow:hidden}
@@ -157,6 +157,12 @@ form.edit textarea{min-height:76px;resize:vertical}
 .shotdrop .btn{position:absolute;top:6px;right:6px}
 .shotdrop:focus-visible{outline:2px solid var(--selected);outline-offset:2px}
 .frow{grid-column:1/-1;display:flex;gap:var(--gap);justify-content:flex-end}
+.frow .lock{margin-right:auto}
+.qlist{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:12px/1.4 var(--font-mono);color:var(--mute);max-height:180px;overflow:auto}
+.qlist li{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qlist .flag{color:var(--ink)}
+form.edit.gate{grid-template-columns:minmax(0,320px)}
+form.edit.gate .frow{justify-content:flex-start}
 .hint{color:var(--mute);font-size:12px}
 a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--selected);outline-offset:2px}
 .search input:focus-visible{outline-offset:0}
@@ -230,7 +236,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
             <li class="dd-opt" role="option" data-v="az"><span>A to Z</span></li>
           </ul>
         </div>
-        <button class="btn" id="addBtn" type="button" hidden>Add site</button>
+        <button class="btn" id="addBtn" type="button" hidden>Add sites</button>
         <div class="dd" id="exportDD">
           <button class="dd-btn pri" id="exportBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="exportList">Export<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
           <ul class="dd-list" id="exportList" role="menu" aria-labelledby="exportBtn" hidden>
@@ -241,6 +247,23 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
         </div>
         <input type="file" id="importFile" accept="application/json,.json" hidden>
       </div>
+      <form class="edit gate" id="gate" hidden>
+        <h2>Private panel</h2>
+        <label>Password<input type="password" id="gPass" autocomplete="current-password" autocapitalize="off" spellcheck="false"></label>
+        <div class="frow"><button class="btn pri" type="submit">Unlock</button><button class="btn quiet" type="button" id="gCancel">Cancel</button></div>
+      </form>
+      <form class="edit queue" id="queue" hidden>
+        <h2>Add sites</h2>
+        <div class="fields">
+          <label>Links<textarea id="qLinks" placeholder="Paste one or more addresses, one per line" autocapitalize="off" spellcheck="false"></textarea></label>
+          <span class="hint" id="qStatus"></span>
+        </div>
+        <div class="fields">
+          <label>GitHub token<input type="password" id="qToken" placeholder="Paste once; stays in this browser" autocomplete="off" spellcheck="false"></label>
+          <ul class="qlist" id="qList" aria-label="Waiting in the queue"></ul>
+        </div>
+        <div class="frow"><button class="btn quiet lock" type="button" id="qLock">Lock</button><button class="btn quiet" type="button" id="qClose">Close</button><button class="btn pri" type="submit" id="qSend">Queue</button></div>
+      </form>
       <form class="edit" id="form" hidden>
         <h2 id="formTitle">Add a site</h2>
         <div class="fields">
@@ -248,6 +271,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
           <label>Name<input type="text" id="fName" maxlength="80" placeholder="Filled from the address if left blank"></label>
           <label>Tags<input type="text" id="fTags" placeholder="sans-serif, dark, portfolio"></label>
           <label>Why it’s here<textarea id="fNote" maxlength="400" placeholder="What to steal from it"></textarea></label>
+          <label>Fonts<textarea id="fFonts" placeholder="Inter | Text &amp; UI | sans-serif | Inter:wght@100..900" autocapitalize="off" spellcheck="false"></textarea></label>
+          <span class="hint">One per line: name | role | sans-serif, serif, mono or display | Google Fonts spec (optional).</span>
+          <label>Weights<input type="text" id="fWeights" placeholder="400, 500, 700" inputmode="numeric"></label>
         </div>
         <div class="fields">
           <label>Main colours<input type="text" id="fColors" placeholder="#000000, #ffffff, #635bff" autocapitalize="off" spellcheck="false"></label>
@@ -369,7 +395,8 @@ const SAMPLES = [
   {url: 'https://www.brex.com', name: 'Brex', tags: ['fintech', 'product', '3d', 'sans-serif'], note: 'Corporate cards and spend: a light gray page with a bold left headline, an email field with an orange-red button, and a 3D render of a black card in a white wallet.', colors: ['#f9f9f9', '#ededed', '#ccc7c5', '#241f1f', '#15191e', '#ff5900', '#ff3d00', '#ffffff'], shot: 'shots/brex.com.webp', fonts: [{name: 'Inter', role: 'Headlines & text', cls: 'sans-serif', gf: 'Inter:wght@100..900'}], weights: [400, 500, 600]},
   {url: 'https://deepgram.com', name: 'Deepgram', tags: ['ai', 'voice', 'developer', 'photography', 'collage', 'sans-serif', 'mono'], note: 'Voice AI APIs: a dusky plum gradient with a centred heavy headline, magenta pill buttons, and floating tiles of stone, a clay waveform and a silver disc.', colors: ['#20111d', '#392332', '#614a58', '#883f82', '#d343ee', '#c86d68', '#f6f1ec', '#000000'], shot: 'shots/deepgram.com.webp', fonts: [{name: 'Perfektta', role: 'Headlines', cls: 'sans-serif'}, {name: 'Work Sans', role: 'Text', cls: 'sans-serif', gf: 'Work+Sans:wght@400;500;600'}, {name: 'Azeret Mono', role: 'Navigation & buttons', cls: 'mono', gf: 'Azeret+Mono:wght@400;500'}], weights: [400, 500, 600]},
   {url: 'https://www.pinecone.io', name: 'Pinecone', tags: ['ai', 'developer', 'data', 'grid', 'sans-serif', 'mono'], note: 'Vector database: a near-white page with hairline column rules, a bold headline ending in electric blue, square blue buttons with corner ticks and a cluster of striped arrows.', colors: ['#fbfbfc', '#f1f5f8', '#bbc3ef', '#5b7aee', '#002bff', '#1c1c1c', '#404040', '#ffffff'], shot: 'shots/pinecone.io.webp', fonts: [{name: 'GT Planar', role: 'Headlines & text', cls: 'sans-serif'}, {name: 'JetBrains Mono', role: 'Labels & buttons', cls: 'mono', gf: 'JetBrains+Mono:wght@400;500'}], weights: [400, 500, 700]},
-  {url: 'https://www.moss.dev', name: 'Moss', tags: ['ai', 'developer', 'minimal', 'sans-serif', 'mono'], note: 'Agent infrastructure: a white page with a centred bold headline, a flip-digit waitlist counter, mint pill buttons and a mono uppercase nav.', colors: ['#ffffff', '#f2f8f4', '#d7dfd9', '#abe6c7', '#2f6b49', '#636663', '#0f1410', '#f27c44'], shot: 'shots/moss.dev.webp', fonts: [{name: 'Geist', role: 'Headlines & text', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Geist Mono', role: 'Navigation', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [300, 500, 700]}
+  {url: 'https://www.moss.dev', name: 'Moss', tags: ['ai', 'developer', 'minimal', 'sans-serif', 'mono'], note: 'Agent infrastructure: a white page with a centred bold headline, a flip-digit waitlist counter, mint pill buttons and a mono uppercase nav.', colors: ['#ffffff', '#f2f8f4', '#d7dfd9', '#abe6c7', '#2f6b49', '#636663', '#0f1410', '#f27c44'], shot: 'shots/moss.dev.webp', fonts: [{name: 'Geist', role: 'Headlines & text', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Geist Mono', role: 'Navigation', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [300, 500, 700]},
+  {url: 'https://www.spreadjam.com', name: 'Jam', tags: ['ai', 'marketing', 'developer', 'dark', 'grid', 'sans-serif', 'mono'], note: 'AI visibility tool: a charcoal page framed by dashed guides, a big left headline, square outline buttons, a mono link and a bar chart in muted reds, greens and blues rising on the right.', colors: ['#26252d', '#3d3b4f', '#ecebf2', '#ffffff', '#fa114e', '#f7605f', '#fbb771', '#819af9'], shot: 'shots/spreadjam.com.webp', fonts: [{name: 'Geist', role: 'Headlines & text', cls: 'sans-serif', gf: 'Geist:wght@100..900'}, {name: 'Geist Mono', role: 'Links & tabs', cls: 'mono', gf: 'Geist+Mono:wght@100..900'}], weights: [400, 500, 600]}
 ];
 
 const now = Date.now();
@@ -378,7 +405,8 @@ try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (
 if (!S.seeded) { S.items = SAMPLES.map((x, i) => ({...x, id: 's' + i, added: now - i * 60000, sample: true})); S.seeded = true; }
 // Built-in sites always match the current list (they can't be edited): refresh their details,
 // and add any built-in site this browser hasn't seen yet.
-S.items = S.items.filter(it => !it.sample || SAMPLES.some(x => x.url === it.url));
+// A site published from the private panel lives here as a local copy until the built-in list catches up; then the built-in entry replaces it.
+S.items = S.items.filter(it => it.sample ? SAMPLES.some(x => x.url === it.url) : !(it.published && SAMPLES.some(x => x.url === it.url)));
 for (const it of S.items) { const smp = it.sample && SAMPLES.find(x => x.url === it.url); if (smp) Object.assign(it, smp); if (!it.colors) it.colors = []; }
 // Ids must be unique: buttons find their site by id. A built-in site added later gets a fresh id,
 // and any duplicate ids already saved by an earlier version are repaired here.
@@ -710,6 +738,8 @@ function openForm(it) {
   $('fUrl').value = it ? it.url : ''; $('fName').value = it ? it.name : '';
   $('fTags').value = it ? it.tags.join(', ') : ''; $('fNote').value = it ? it.note || '' : '';
   $('fColors').value = it ? (it.colors || []).join(', ') : ''; showSw(); setShot(it ? it.shot || null : null);
+  $('fFonts').value = it ? (it.fonts || []).map(f => [f.name, f.role, f.cls, f.gf].filter(Boolean).join(' | ')).join('\n') : '';
+  $('fWeights').value = it ? (it.weights || []).join(', ') : '';
   form.hidden = false; form.scrollIntoView({block: 'nearest'}); $('fUrl').focus();
 }
 const closeForm = () => { form.hidden = true; editing = null; setShot(null); };
@@ -720,15 +750,16 @@ function setShot(src) {
   d.firstElementChild.hidden = !!src;
   if (src) d.insertAdjacentHTML('beforeend', `<img src="${esc(src)}" alt="Screenshot preview"><button class="btn sm" type="button" data-clear="1">Remove</button>`);
 }
-// Screenshots are downscaled to 960px wide and the top 16:10 is kept, as a JPEG, before saving.
+// Screenshots are downscaled to 1200px wide and the top 16:10 is kept, as WebP (the catalogue's format), before saving.
 function readImage(file) {
   if (!file || !file.type.startsWith('image/')) return toast('That isn’t an image.', true);
   const url = URL.createObjectURL(file), im = new Image();
   im.onload = () => {
-    const w = Math.min(960, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth);
+    const w = Math.min(1200, im.naturalWidth), h = Math.round(im.naturalHeight * w / im.naturalWidth);
     const c = document.createElement('canvas'); c.width = w; c.height = Math.min(h, Math.round(w * 10 / 16));
     c.getContext('2d').drawImage(im, 0, 0, w, h);
-    setShot(c.toDataURL('image/jpeg', 0.75)); URL.revokeObjectURL(url);
+    const webp = c.toDataURL('image/webp', 0.8);
+    setShot(webp.startsWith('data:image/webp') ? webp : c.toDataURL('image/jpeg', 0.8)); URL.revokeObjectURL(url);
   };
   im.onerror = () => toast('Couldn’t read that image.', true);
   im.src = url;
@@ -747,11 +778,21 @@ function readImage(file) {
     if (f) { e.preventDefault(); readImage(f.getAsFile()); }
   });
 }
-$('addBtn').addEventListener('click', () => openForm(null));
+$('addBtn').addEventListener('click', () => openQueue());
 $('fCancel').addEventListener('click', closeForm);
 form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeForm(); } });
 
-form.addEventListener('submit', e => {
+const CLS = ['sans-serif', 'serif', 'mono', 'display'];
+const parseFonts = t => String(t).split('\n').map(l => l.split('|').map(x => x.trim())).filter(p => p[0]).slice(0, 6).map(([name, role, cls, gf]) => {
+  cls = (cls || '').toLowerCase().replace(/^sans$/, 'sans-serif');
+  const f = {name: name.slice(0, 60), role: (role || 'Text').slice(0, 40), cls: CLS.includes(cls) ? cls : 'sans-serif'};
+  if (gf && /^[\w+:@.;,]+$/.test(gf)) { f.gf = gf; const fam = gf.split(':')[0].replace(/\+/g, ' '); if (fam !== f.name) f.family = fam; }
+  if (/^system\b|^(times|helvetica|arial|georgia)\b/i.test(name)) f.system = true;
+  return f;
+});
+const parseWeights = t => [...new Set((String(t).match(/\b[1-9]\d{2}\b/g) || []).map(Number).filter(n => n >= 100 && n <= 900))].sort((a, b) => a - b);
+
+form.addEventListener('submit', async e => {
   e.preventDefault();
   const url = normUrl($('fUrl').value);
   if (!url) return toast('That address doesn’t look right.', true);
@@ -760,15 +801,106 @@ form.addEventListener('submit', e => {
   const data = {
     url, name: $('fName').value.trim() || nameFrom(url),
     tags: [...new Set($('fTags').value.split(',').map(t => t.toLowerCase().trim()).filter(Boolean))].slice(0, 12),
-    note: $('fNote').value.trim(), colors: parseColors($('fColors').value), shot
+    note: $('fNote').value.trim(), colors: parseColors($('fColors').value), shot,
+    fonts: parseFonts($('fFonts').value), weights: parseWeights($('fWeights').value)
   };
   const s0 = JSON.stringify(S);
   if (editing) { const it = S.items.find(x => x.id === editing); Object.assign(it, data); delete it.sample; }
   else S.items.push({...data, id: 'u' + Date.now().toString(36), added: Date.now()});
   if (!save()) { S = JSON.parse(s0); return; }
   const was = editing; closeForm(); render();
-  toast(was ? `Saved ${data.name}.` : `Added ${data.name}.`);
+  toast(was ? `Saved ${data.name}.` : `Added ${data.name} to this browser.`);
 });
+
+// Queue: links pasted in the private panel are appended to webby/queue.txt through the GitHub API, using a
+// fine-grained token (Contents: read and write, this repository only) kept in this browser. A scheduled Claude task
+// on Warren's Mac picks the queue up, captures each site and publishes it (see tools/webby/ADDING.md).
+const GH_REPO = 'WaFu1029/design-tools', GH_BRANCH = 'main', QUEUE = 'webby/queue.txt';
+const b64 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, '')), c => c.charCodeAt(0)));
+async function gh(token, path, opts = {}) {
+  const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${path}${opts.method ? '' : `?ref=${GH_BRANCH}`}`, {
+    ...opts, cache: 'no-store', headers: {Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}
+  });
+  if (r.status === 404 && !opts.method) return null;
+  if (r.status === 401 || r.status === 403) throw new Error('GitHub refused the token. Check it has Contents: read and write on design-tools.');
+  if (r.status === 409) throw new Error('The queue changed while saving. Try again.');
+  if (!r.ok) throw new Error(`GitHub error ${r.status}. Nothing was queued.`);
+  return r.json();
+}
+const TRACK = /^(utm_|gclid$|gbraid$|wbraid$|fbclid$|hsa_|vector_|gad_|mc_|ref$|_hs)/i;
+const cleanUrl = u => { const n = normUrl(u); if (!n) return null; const x = new URL(n); [...x.searchParams.keys()].forEach(k => TRACK.test(k) && x.searchParams.delete(k)); return x.href.replace(/\/$/, '').replace(/\/\?$/, ''); };
+const sameSite = (a, b) => a.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') === b.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+async function readQueue(token) { const f = await gh(token, QUEUE); return {sha: f && f.sha, text: f ? unb64(f.content) : ''}; }
+function showQueue(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  $('qList').innerHTML = lines.length ? lines.map(l => `<li class="${l.startsWith('#') ? 'flag' : ''}" title="${esc(l)}">${esc(l.replace(/^#\s*/, ''))}</li>`).join('') : '<li>The queue is empty.</li>';
+  const n = lines.filter(l => !l.startsWith('#')).length;
+  $('qStatus').textContent = n ? `${n} waiting. They go live after the next hourly run on your Mac.` : 'Paste links and they’re added for you within the hour.';
+}
+async function refreshQueue() {
+  const t = localStorage.getItem(GH_KEY);
+  if (!t) { $('qList').innerHTML = ''; $('qStatus').textContent = 'Add your GitHub token to queue links.'; return; }
+  try { showQueue((await readQueue(t)).text); } catch (e) { $('qStatus').textContent = e.message; }
+}
+function openQueue() { closeForm(); $('queue').hidden = false; $('qToken').value = localStorage.getItem(GH_KEY) || ''; $('queue').scrollIntoView({block: 'nearest'}); $('qLinks').focus(); refreshQueue(); }
+const closeQueue = () => { $('queue').hidden = true; };
+$('qClose').addEventListener('click', closeQueue);
+$('queue').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); closeQueue(); } });
+$('qToken').addEventListener('change', () => { const t = $('qToken').value.trim(); try { t ? localStorage.setItem(GH_KEY, t) : localStorage.removeItem(GH_KEY); } catch (e) {} refreshQueue(); });
+$('queue').addEventListener('submit', async e => {
+  e.preventDefault();
+  const token = localStorage.getItem(GH_KEY);
+  if (!token) return toast('Add your GitHub token first.', true);
+  const raw = $('qLinks').value.split(/[\s,]+/).filter(Boolean);
+  const urls = [...new Set(raw.map(cleanUrl).filter(Boolean))];
+  if (!urls.length) return toast('Paste at least one address.', true);
+  const b = $('qSend'); b.disabled = true; b.textContent = 'Queuing…';
+  try {
+    const q = await readQueue(token);
+    const have = q.text.split('\n').map(l => l.replace(/^#.*?:\s*/, '').split(' ')[0].trim()).filter(Boolean);
+    const known = u => S.items.some(it => sameSite(it.url, u)) || have.some(h => sameSite(h, u));
+    const add = urls.filter(u => !known(u)), skip = urls.length - add.length;
+    if (!add.length) { toast(skip === 1 ? 'That one is already in the catalogue or the queue.' : 'Those are already in the catalogue or the queue.', true); return; }
+    const text = (q.text && !q.text.endsWith('\n') ? q.text + '\n' : q.text) + add.join('\n') + '\n';
+    await gh(token, QUEUE, {method: 'PUT', body: JSON.stringify({message: `Webby queue: ${add.map(host).join(', ')}`, content: b64(new TextEncoder().encode(text)), branch: GH_BRANCH, ...(q.sha ? {sha: q.sha} : {})})});
+    $('qLinks').value = ''; showQueue(text);
+    toast(`Queued ${add.length === 1 ? host(add[0]) : add.length + ' sites'}${skip ? `, skipped ${skip} already listed` : ''}.`);
+  } catch (err) { toast(err.message || 'Couldn’t reach GitHub.', true); }
+  finally { b.disabled = false; b.textContent = 'Queue'; }
+});
+
+// Private panel: up up down down left right left right b a, then the password.
+// Only a SHA-256 hash of the password lives here. It keeps the panel out of sight; the GitHub token is what actually guards publishing.
+const PASS_HASH = '95edeb30144febea92ebe623f5690ebf1051d22abfd57e96b7b7b371cd01f876';
+const ADMIN_KEY = 'webby-admin', GH_KEY = 'webby-gh-token';
+const admin = () => sessionStorage.getItem(ADMIN_KEY) === '1';
+const setAdmin = on => { on ? sessionStorage.setItem(ADMIN_KEY, '1') : sessionStorage.removeItem(ADMIN_KEY); $('addBtn').hidden = !on; };
+setAdmin(admin());
+{
+  const seq = ['arrowup', 'arrowup', 'arrowdown', 'arrowdown', 'arrowleft', 'arrowright', 'arrowleft', 'arrowright', 'b', 'a'];
+  let pos = 0;
+  addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    pos = k === seq[pos] ? pos + 1 : (k === seq[0] ? 1 : 0);
+    if (pos < seq.length) return;
+    pos = 0; e.preventDefault();   // keep the final "a" out of the password box that's about to take focus
+    if (admin()) return openQueue();
+    $('gate').hidden = false; $('gPass').value = ''; $('gate').scrollIntoView({block: 'nearest'}); $('gPass').focus();
+  });
+  const hide = () => { $('gate').hidden = true; $('gPass').value = ''; };
+  $('gCancel').addEventListener('click', hide);
+  $('gate').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); hide(); } });
+  $('gate').addEventListener('submit', async e => {
+    e.preventDefault();
+    const typed = $('gPass').value.toLowerCase().replace(/\s+/g, '');
+    const hex = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(typed)))].map(b => b.toString(16).padStart(2, '0')).join('');
+    if (hex !== PASS_HASH) { $('gPass').select(); return toast('Wrong password.', true); }
+    hide(); setAdmin(true); openQueue();
+  });
+  $('qLock').addEventListener('click', () => { closeQueue(); setAdmin(false); toast('Locked.'); });
+}
 
 render();
 }
