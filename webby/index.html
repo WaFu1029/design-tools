@@ -510,7 +510,15 @@ function toast(msg, bad, snapshot) {
 }
 document.addEventListener('click', async e => {
   const tg = e.target.closest('[data-toggle]');
-  if (tg) { const id = tg.dataset.toggle; open.has(id) ? open.delete(id) : (open.add(id), loadFonts(S.items.find(x => x.id === id) || {})); render(); document.querySelector(`[data-toggle="${CSS.escape(id)}"]`)?.focus(); return; }
+  // Open and close in place: rebuilding the list would replace the row under the finger, and iOS Safari
+  // (no scroll anchoring) then jumps the page back to the top.
+  if (tg) {
+    const id = tg.dataset.toggle, on = !open.has(id), body = document.getElementById('b-' + id);
+    on ? (open.add(id), loadFonts(S.items.find(x => x.id === id) || {})) : open.delete(id);
+    tg.setAttribute('aria-expanded', on);
+    if (body) body.hidden = !on;
+    return;
+  }
   const cc = e.target.closest('[data-css]');
   if (cc) {
     const [id, i] = cc.dataset.css.split('|'), it = S.items.find(x => x.id === id), f = it && (it.fonts || [])[+i];
