@@ -85,7 +85,7 @@ export function looks(pal) {
   const names = new Map(); let L = 0, mean = 0, vivid = 0, soft = 0, dark = 0, light = 0, tinted = 0;
   const seen = pal.map(c => ({...c, ...lch(c.hex), w: c.w / all}));
   // The shaded side of something is a shade of the same color, not a color of its own.
-  const lit = o => o.C < .1 ? o : seen.filter(p => p.w >= .015 && p.L > o.L && p.C > .1 && Math.abs(p.H - o.H) < 14).sort((a, b) => b.C - a.C)[0] || o;
+  const lit = o => o.C < .1 ? o : seen.filter(p => p.w >= .015 && p.L > o.L && p.C > .1 && p.C >= o.C && Math.abs(p.H - o.H) < 14).sort((a, b) => b.C - a.C)[0] || o;
   for (const o of seen) {
     const of = lit(o), n = family(of.hex), was = names.get(n) || {n, w: 0, score: 0, strong: 0, clear: 0, H: of.H, top: 0};
     was.w += o.w; was.score += o.w * (o.C < .04 ? .036 : .03 + o.C); if (o.C > .15) was.strong += o.w; if (o.C > (o.L > .8 || of.H >= 170 && of.H < 340 ? .055 : .09)) was.clear += o.w; if (o.w > was.top) { was.top = o.w; was.H = of.H; } names.set(n, was);
@@ -97,7 +97,8 @@ export function looks(pal) {
   for (const [n, c] of list.entries()) {
     // One color that runs over the line between two names, such as an orange that leans red, gets the name most of it has.
     const same = !PLAIN.includes(c.n) && list.slice(0, n).some(o => !PLAIN.includes(o.n) && (d => Math.min(d, 360 - d))(Math.abs(o.H - c.H)) < 12);
-    const yes = !same && (c.n === 'Gray' ? c.w >= .7 && most < .05 : PLAIN.includes(c.n) ? c.w >= .6 : c.n === 'Beige' || c.n === 'Brown' ? c.w >= .4 : c.w >= .5 || c.clear > c.w / 2 && (c.w >= .12 || c.strong >= .05));
+    const mix = n && c.n === 'Red' && ['Pink', 'Orange'].every(t => names.get(t)?.w >= .05); // small orange dots on pink blur into a red that isn't there
+    const yes = !same && !mix && (c.n === 'Gray' ? c.w >= .7 && most < .05 : PLAIN.includes(c.n) ? c.w >= .6 : c.n === 'Beige' || c.n === 'Brown' ? c.w >= .4 : c.w >= .5 || c.clear > c.w / 2 && (c.w >= .12 || c.strong >= .05));
     if (yes) sure.push(c.n); else if (c.w >= (PLAIN.includes(c.n) ? .35 : .05)) maybe.push(c.n);
   }
   const say = (word, yes, near) => { if (yes) sure.push(word); else if (near) maybe.push(word); };
