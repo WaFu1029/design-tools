@@ -90,7 +90,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .item{transition:opacity 200ms}
 .item.dim{opacity:var(--faint);pointer-events:none}.ground.dim{opacity:.3}
 
-/* Organizer */
+/* Organizer. organize.js places it: level with the navbar, or where it was dragged. */
 .panel{position:fixed;z-index:3;left:10px;top:62px;width:300px;max-height:calc(100% - 72px);padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--paper);border-radius:3px;transition:opacity var(--move);animation:unroll var(--move)}
 @keyframes unroll{from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
 .focusing .panel{opacity:0;pointer-events:none}
@@ -102,6 +102,11 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .panel button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 .panel :focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
 .panel button[aria-pressed=true]:focus-visible{outline-color:var(--mute)}
+.panel,.lists h2{cursor:grab}.panel>*{cursor:auto}
+.lead{display:flex;gap:4px;flex:none}.panel .lead input{flex:1;width:0}
+.panel #grip{flex:none;width:32px;padding:0;display:grid;place-items:center;color:var(--soft);cursor:grab;touch-action:none}
+#grip svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
+.panel.held,.panel.held *{cursor:grabbing!important;user-select:none}
 .lists{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;align-content:start}
 .lists:empty{display:none}
 /* Each header stays beside its list, level with the first row */
@@ -160,8 +165,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .changed form [type=submit]{background:var(--ink);color:var(--on)}.changed form [type=submit]:hover{background:var(--lit)}
 main:has(.changed:not([hidden]))~.toast.up{top:114px}
 .glide .item,.glide .ground{transition:transform var(--move),width var(--move),height var(--move),opacity 200ms}
-@media(min-width:720px) and (max-width:1020px){.panel:not([hidden])~.changed{left:auto;right:10px;translate:0;max-width:calc(100vw - 330px)}}
-@media(min-width:720px) and (max-width:940px){.panel{max-height:calc(100% - 134px)}} /* clear of the toolbar */
+@media(min-width:720px) and (max-width:1020px){.panel:not([hidden],.moved)~.changed{left:auto;right:10px;translate:0;max-width:calc(100vw - 330px)}}
 
 /* Focus view */
 .focus{position:fixed;inset:0;z-index:5;cursor:var(--arrow);overflow:hidden}
@@ -257,5 +261,5 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .addr{display:flex;gap:10px;align-items:center;padding:10px;background:var(--field);border-radius:3px}
 .addr code{flex:1;font:400 12px/1.4 var(--grot);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 
-@media(max-width:719px){#dlg{padding:20px}#dlg .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}.changed p{padding-right:4px}.changed b{display:none}.changed span::first-letter{text-transform:uppercase}.changed span{display:block}.changed button{padding:0 8px}}
+@media(max-width:719px){.panel #grip{display:none}.panel,.lists h2{cursor:auto}#dlg{padding:20px}#dlg .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}.changed p{padding-right:4px}.changed b{display:none}.changed span::first-letter{text-transform:uppercase}.changed span{display:block}.changed button{padding:0 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

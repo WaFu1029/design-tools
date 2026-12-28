@@ -195,8 +195,40 @@ export function organizer(page) {
   };
   const clear = () => { if (!active()) return false; on = blank(); again(); return true; };
   $('clearFound').onclick = () => { clear(); find.focus(); };
+
+  /* ---------- Where the panel sits ---------- */
+  // It opens in the left corner, its top level with the navbar's. `put` is where someone dragged it, kept in this browser. On a phone it's a sheet that stays put.
+  const EDGE = 10, W = 300, LEAST = 200, grip = $('grip'), roomy = () => innerWidth >= 720;
+  let put = null; try { const p = JSON.parse(localStorage.getItem('mudbard-panel')); if (Number.isFinite(p?.x) && Number.isFinite(p.y)) put = {x: p.x, y: p.y}; } catch {}
+  /** The nearest place to `p` that is on screen and clear of the navbar and the toolbar, and how tall the panel can be there. */
+  function fitAt(p) {
+    const nav = document.querySelector('.nav').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), x = Math.max(EDGE, Math.min(innerWidth - W - EDGE, p ? p.x : EDGE));
+    const under = r => x < r.right + EDGE && x + W > r.left - EDGE, low = (under(dock) ? dock.top : innerHeight) - EDGE, high = under(nav) ? nav.bottom + EDGE : p ? EDGE : nav.top + 1; // the navbar's tiles start 1px down
+    const y = Math.max(high, Math.min(low - LEAST, p ? p.y : high)); return {x, y, h: low - y};
+  }
+  function place() {
+    panel.classList.toggle('moved', !!put && roomy()); if (!roomy()) { panel.style.cssText = ''; return; }
+    const {x, y, h} = fitAt(put); panel.style.left = `${x}px`; panel.style.top = `${y}px`; panel.style.maxHeight = `${Math.max(120, h)}px`;
+  }
+  function putAt(p) { put = p; place(); try { p ? localStorage.setItem('mudbard-panel', JSON.stringify(p)) : localStorage.removeItem('mudbard-panel'); } catch {} }
+  /** Where it was let go. Close to where it opens counts as there. */
+  function settle() { const at = fitAt(put), home = fitAt(null); putAt(Math.hypot(at.x - home.x, at.y - home.y) < 16 ? null : {x: at.x, y: at.y}); }
+  panel.addEventListener('pointerdown', e => {
+    const by = grip.contains(e.target); if (e.button || !roomy() || !(by || e.pointerType === 'mouse' && (e.target === panel || e.target.matches('h2')))) return;
+    const r = panel.getBoundingClientRect(), from = {x: e.clientX, y: e.clientY}, was = put; let moved = false; if (!by) e.preventDefault();
+    const go = m => { if (m.pointerId !== e.pointerId) return; const dx = m.clientX - from.x, dy = m.clientY - from.y; if (!moved && Math.hypot(dx, dy) < 4) return; if (!moved) { moved = true; panel.setPointerCapture(e.pointerId); panel.classList.add('held'); } put = {x: r.left + dx, y: r.top + dy}; place(); };
+    const end = m => { if (m.pointerId !== e.pointerId) return; for (const [k, f] of ears) removeEventListener(k, f); panel.classList.remove('held'); if (!moved) return; if (m.type === 'pointercancel') { put = was; place(); } else settle(); };
+    const ears = [['pointermove', go], ['pointerup', end], ['pointercancel', end]]; for (const [k, f] of ears) addEventListener(k, f); // the pointer can leave the panel before it starts to follow
+  });
+  grip.ondblclick = () => putAt(null);
+  grip.onkeydown = e => {
+    const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key], s = e.shiftKey ? 50 : 10; if (!d && e.key !== 'Home') return;
+    e.preventDefault(); e.stopPropagation(); if (!d) return putAt(null); const r = panel.getBoundingClientRect(), {x, y} = fitAt({x: r.left + d[0] * s, y: r.top + d[1] * s}); putAt({x, y});
+  };
+  addEventListener('resize', place); place();
+
   function toggle(to = !open()) {
-    panel.hidden = !to; $('organize').setAttribute('aria-pressed', to); edit = null; ask = ''; find.value = ''; if (!to) clear(); drawn = ''; draw();
+    panel.hidden = !to; place(); $('organize').setAttribute('aria-pressed', to); edit = null; ask = ''; find.value = ''; if (!to) clear(); drawn = ''; draw();
     try { localStorage.setItem('mudbard-organize', to ? 1 : ''); } catch {}
   }
   $('organize').onclick = () => { page.close(); toggle(); if (open() && matchMedia('(hover:hover)').matches) find.focus(); };
@@ -250,8 +282,12 @@ export function organizer(page) {
 
   return {
     draw, shown, menu, toggle, clear,
-    /** The part of the screen the panel covers on the left. */
-    get inset() { return open() && innerWidth >= 720 ? panel.offsetWidth + 20 : 0; },
+    /** How much of the screen the panel takes up on the left and on the right. Out in the middle it counts for neither. */
+    get inset() {
+      if (!open() || !roomy()) return {l: 0, r: 0};
+      const {left, right} = panel.getBoundingClientRect(), l = right + EDGE, r = innerWidth - left + EDGE, most = Math.max(W + 2 * EDGE, innerWidth * .4);
+      return l <= r ? {l: l <= most ? l : 0, r: 0} : {l: 0, r: r <= most ? r : 0};
+    },
     reset() { on = blank(); edit = null; ask = ''; drawn = ''; },
     manage(name) { if (!open()) toggle(true); find.value = ''; edit = {kind: 'group', name, value: name}; draw(true); list.querySelector('.edit')?.scrollIntoView({block: 'nearest'}); },
     /** Opens the panel with only one tag or group let through. */

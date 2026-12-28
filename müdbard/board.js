@@ -226,7 +226,7 @@ const box = a => ({x: Math.min(...a.map(i => i.x)), y: Math.min(...a.map(i => i.
 /** Shows everything, or just some items. With `least`, stays at least that close and lets the edges run off the screen. */
 function fit(least = 0, some = board.items) {
   if (!board.items.length) { view = {x: innerWidth / 2, y: innerHeight / 2, z: 1}; return drawView(); }
-  const b = box(some), left = org.inset, wide = innerWidth - left, top = $('changed').hidden ? 66 : 106, h = innerHeight - top - 86, z = clamp(Math.min((wide - 40) / (b.X - b.x), h / (b.Y - b.y)), Math.max(.08, least), 1);
+  const b = box(some), {l: left, r: right} = org.inset, wide = innerWidth - left - right, top = $('changed').hidden ? 66 : 106, h = innerHeight - top - 86, z = clamp(Math.min((wide - 40) / (b.X - b.x), h / (b.Y - b.y)), Math.max(.08, least), 1);
   view = {x: left + wide / 2 - (b.x + b.X) / 2 * z, y: top + h / 2 - (b.y + b.Y) / 2 * z, z}; drawView();
 }
 
@@ -244,7 +244,7 @@ function add(list, at) {
   takeIn(board); changed(); for (const it of list) els.get(it.id).classList.add('land');
   return list;
 }
-const middle = () => toWorld((innerWidth + org.inset) / 2, innerHeight / 2);
+const middle = () => toWorld((innerWidth + org.inset.l - org.inset.r) / 2, innerHeight / 2);
 const countOf = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 function reveal(items) { // only move the view when something landed out of sight
   const b = box(items), a = {x: b.x * view.z + view.x, y: b.y * view.z + view.y, X: b.X * view.z + view.x, Y: b.Y * view.z + view.y};
@@ -574,7 +574,7 @@ const org = organizer({
   look: (items, all) => { if (all ? !items.every(inView) : items.length && !items.some(inView)) all ? fit() : fit(0, items); },
 });
 /** Whether an item's middle can be seen, clear of the bars and the organizer. */
-const inView = i => { const x = (i.x + i.w / 2) * view.z + view.x, y = (i.y + i.h / 2) * view.z + view.y; return x > org.inset && x < innerWidth && y > 56 && y < innerHeight - 76; };
+const inView = i => { const x = (i.x + i.w / 2) * view.z + view.x, y = (i.y + i.h / 2) * view.z + view.y, {l, r} = org.inset; return x > l && x < innerWidth - r && y > 56 && y < innerHeight - 76; };
 
 /* ---------- Configurations ---------- */
 const current = (b = board) => b.configs?.find(c => c.id === b.config);
