@@ -5,17 +5,19 @@ import * as store from './store.js';
 
 const ME = crypto.randomUUID?.() || String(Math.random());
 const bare = ({id, ...data}) => data;
+const shape = ({name, places}) => key({name, places});
 /** Key order can change on the way through the database, so compare with keys sorted. */
 const key = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a < b ? -1 : 1)) : x);
 const isId = s => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(s);
 
 /**
- * page: {boards(), clean(item), set(board), drop(id), took(board, changes, z), first(count), stuck(message)}
- * set adds a board from online, drop removes one deleted online, took hands over what arrived on a board the page has,
+ * page: {boards(), clean(item), cleanConfig(config), set(board), drop(id), took(board, changes, z), tookConfigs(board, changes), first(count), stuck(message)}
+ * set adds a board from online, drop removes one deleted online, took and tookConfigs hand over what arrived on a board the page has,
  * and first runs once, after the first look online and before anything is sent.
  */
 export function sync(db, user, page) {
   const bases = new Map(), sent = new Set(), files = db.storage.from('images');
+  let configs = true; // whether this server has them. The page can be ahead of its database.
   let line = Promise.resolve(), channel = null, off = false, dirty = false, pushT = 0, retry = 0, warned = '';
 
   const queue = job => line = line.then(() => off ? null : job()).then(() => { retry = 0; warned = ''; }, e => {
@@ -26,7 +28,7 @@ export function sync(db, user, page) {
     dirty = true; clearTimeout(pushT); pushT = setTimeout(() => queue(all), Math.min(6e4, 2000 * 2 ** retry++));
   });
   const ok = ({data, error}) => { if (error) throw error; return data; };
-  const keep = b => bases.get(b.id) === b && store.put('bases', {...b, items: [...b.items]});
+  const keep = b => bases.get(b.id) === b && store.put('bases', {...b, items: [...b.items], configs: [...b.configs]});
 
   /* ---------- Sending ---------- */
   async function sendFile(src) {
@@ -42,8 +44,13 @@ export function sync(db, user, page) {
     let base = bases.get(b.id);
     if (!base) {
       ok(await db.from('boards').upsert({id: b.id, name: b.name, writer: ME}));
-      bases.set(b.id, base = {id: b.id, name: b.name, items: new Map()}); await keep(base);
+      bases.set(b.id, base = {id: b.id, name: b.name, items: new Map(), configs: new Map(), config: null}); await keep(base);
     } else if (base.name !== b.name) { const name = b.name; ok(await db.from('boards').update({name, writer: ME}).eq('id', b.id)); base.name = name; }
+    // Before the things, so another device never sees a new arrangement without the configuration it belongs to.
+    const mine = configs ? b.configs || [] : [], config = mine.some(c => c.id === b.config) ? b.config : null;
+    for (const c of mine) { const k = shape(c); if (base.configs.get(c.id) !== k) { ok(await db.from('configs').upsert({id: c.id, board_id: b.id, name: c.name, places: c.places, writer: ME})); base.configs.set(c.id, k); } }
+    if (configs && base.config !== config) { ok(await db.from('boards').update({config_id: config, writer: ME}).eq('id', b.id)); base.config = config; }
+    if (configs) for (const id of [...base.configs.keys()]) if (!(b.configs || []).some(c => c.id === id)) { ok(await db.from('configs').delete().eq('id', id)); base.configs.delete(id); }
     const rows = [], here = new Set(); let z = -Infinity;
     for (const i of b.items) {
       here.add(i.id); const was = base.items.get(i.id), k = key(bare(i));
@@ -87,22 +94,39 @@ export function sync(db, user, page) {
     if (changes.put.length || changes.del.length) page.took(b, changes, id => base.items.get(id)?.z ?? Infinity);
     await keep(base);
   }
+  /** The same for configurations. `config` is the one the board is in online, when that is known. */
+  async function takeConfigs(b, base, rows, whole, gone = [], config) {
+    const mine = new Map((b.configs || []).map(c => [c.id, c])), changes = {put: [], del: []};
+    for (const r of rows) {
+      const c = page.cleanConfig(r); if (!c) continue;
+      const k = shape(c), was = base.configs.get(c.id), m = mine.get(c.id); if (was && !m) continue;
+      base.configs.set(c.id, k); if (m && (shape(m) === k || was && shape(m) !== was)) continue;
+      changes.put.push(c);
+    }
+    if (whole) { const there = new Set(rows.map(r => r.id)); gone = [...base.configs.keys()].filter(id => !there.has(id)); }
+    for (const id of gone) { const was = base.configs.get(id), m = mine.get(id); if (!was) continue; base.configs.delete(id); if (m && shape(m) === was) changes.del.push(id); }
+    if (config !== undefined && config !== base.config) { if ((b.config || null) === base.config) changes.config = config; base.config = config; }
+    if (changes.put.length || changes.del.length || 'config' in changes) page.tookConfigs(b, changes);
+    await keep(base);
+  }
+  const configsOf = async id => configs ? ok(await db.from('configs').select('id, name, places').eq('board_id', id).limit(100)) : [];
   async function rowsOf(id) {
     const out = [];
     for (let n = 0; ; n += 1000) { const some = ok(await db.from('items').select('id, z, data').eq('board_id', id).order('z').order('id').range(n, n + 999)); out.push(...some); if (some.length < 1000) return out; }
   }
   async function pull() {
-    const there = ok(await db.from('boards').select('id, name').order('created_at')), ids = new Set(there.map(b => b.id));
+    const there = ok(await db.from('boards').select(configs ? 'id, name, config_id' : 'id, name').order('created_at')), ids = new Set(there.map(b => b.id));
     for (const id of [...bases.keys()]) if (!ids.has(id)) { // deleted online
       bases.delete(id); await store.del('bases', id); if (page.boards().some(b => b.id === id)) await page.drop(id);
     }
     for (const t of there) {
       let b = page.boards().find(x => x.id === t.id), base = bases.get(t.id);
       if (base?.deleted) continue;
-      const rows = await rowsOf(t.id);
-      if (!base || !b) bases.set(t.id, base = {id: t.id, name: t.name, items: new Map()});
-      if (!b) { b = {id: t.id, name: t.name, items: [], at: Date.now()}; for (const r of rows) { const i = page.clean({...r.data, id: r.id}); if (i) { b.items.push(i); base.items.set(r.id, {z: r.z, k: key(bare(i))}); } } await keep(base); await page.set(b); continue; }
+      const rows = await rowsOf(t.id), saved = await configsOf(t.id);
+      if (!base || !b) bases.set(t.id, base = {id: t.id, name: t.name, items: new Map(), configs: new Map(), config: null});
+      if (!b) { b = {id: t.id, name: t.name, items: [], at: Date.now(), configs: saved.map(page.cleanConfig).filter(Boolean), config: t.config_id || null}; base.config = b.config; for (const c of b.configs) base.configs.set(c.id, shape(c)); for (const r of rows) { const i = page.clean({...r.data, id: r.id}); if (i) { b.items.push(i); base.items.set(r.id, {z: r.z, k: key(bare(i))}); } } await keep(base); await page.set(b); continue; }
       if (t.name !== base.name) { if (b.name === base.name) { b.name = t.name; page.took(b, {put: [], del: []}); } base.name = t.name; }
+      if (configs) await takeConfigs(b, base, saved, true, [], t.config_id || null);
       await take(b, base, rows, true);
     }
     return there.length;
@@ -115,6 +139,12 @@ export function sync(db, user, page) {
     if (table === 'boards') return void queue(eventType === 'INSERT' || eventType === 'DELETE' && bases.has(old.id) ? pull : async () => {
       const b = page.boards().find(x => x.id === row?.id), base = bases.get(row?.id);
       if (b && base && row.name !== base.name) { if (b.name === base.name) b.name = row.name; base.name = row.name; await keep(base); page.took(b, {put: [], del: []}); }
+      if (b && base && configs && 'config_id' in row) await takeConfigs(b, base, [], false, [], row.config_id);
+    });
+    if (table === 'configs') return void queue(async () => {
+      for (const base of [...bases.values()]) if (eventType === 'DELETE' ? base.configs.has(old.id) : base.id === row.board_id) {
+        const b = page.boards().find(x => x.id === base.id); if (b) await (eventType === 'DELETE' ? takeConfigs(b, base, [], false, [old.id]) : takeConfigs(b, base, [row], false));
+      }
     });
     queue(async () => {
       if (eventType === 'DELETE') { for (const base of bases.values()) if (base.items.has(old.id)) { const b = page.boards().find(x => x.id === base.id); if (b) await take(b, base, [], false, [old.id]); } return; }
@@ -125,13 +155,16 @@ export function sync(db, user, page) {
 
   return {
     async start() {
-      for (const b of await store.all('bases')) bases.set(b.id, {...b, items: new Map(b.items)});
+      for (const b of await store.all('bases')) bases.set(b.id, {...b, items: new Map(b.items), configs: new Map(b.configs), config: b.config || null});
       let count = 0;
-      await queue(async () => { count = await pull(); });
+      await queue(async () => {
+        const {error} = await db.from('configs').select('id').limit(1); configs = !['PGRST205', '42P01'].includes(error?.code); if (configs && error) throw error;
+        count = await pull();
+      });
       await page.first(count);
       queue(pushAll);
       channel = db.channel('boards');
-      for (const table of ['boards', 'items']) channel.on('postgres_changes', {event: '*', schema: 'public', table}, heard);
+      for (const table of ['boards', 'items', ...configs ? ['configs'] : []]) channel.on('postgres_changes', {event: '*', schema: 'public', table}, heard);
       let up = 0; channel.subscribe(s => { if (s === 'SUBSCRIBED' && up++) queue(all); }); // catch up after a dropped connection
       addEventListener('online', wake); document.addEventListener('visibilitychange', wake);
       queue(async () => { const old = ok(await db.rpc('unused_images')); if (old.length) ok(await files.remove(old)); });

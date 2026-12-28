@@ -7,6 +7,8 @@ import {related, ideas} from './related.js';
 import {areas, within, touch, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
 import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
+import {MOST, placesOf, arrange, matches, settle, adopt, refit, cleanConfig} from './configs.js';
+import {configurator} from './configure.js';
 import {picker} from './picker.js';
 import {figmaOf, isFigma, pageOf, embedOf, isSvg, isLayers} from './figma.js';
 
@@ -30,8 +32,10 @@ const persist = b => store.put('boards', b).catch(() => toast('This browser is o
 function save() { cloud?.push(); board.at = Date.now(); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
 function flush() { if (saveT) { clearTimeout(saveT); saveT = 0; persist(board); } }
 const snap = () => JSON.stringify(board.items);
-/** Each step back is the board's items as text, plus `also`: tags it changed on other boards. */
-function remember(before = snap(), also = []) { delete board.sample; past.push({items: before, also}); if (past.length > 100) past.shift(); future = []; }
+/** The board's configurations and which one it is in. They are replaced, never changed, so a step can just hold on to them. */
+const setup = () => ({configs: board.configs || [], config: board.config || null});
+/** Each step back is the board's items as text, its configurations, plus `also`: tags it changed on other boards. */
+function remember(before = snap(), also = []) { delete board.sample; past.push({items: before, also, ...setup()}); if (past.length > 100) past.shift(); future = []; }
 function changed() { save(); render(); }
 /** Sets tags on other boards, and returns what puts them back. */
 function elsewhere(list) {
@@ -43,13 +47,18 @@ function elsewhere(list) {
   }
   return back;
 }
-function travel(from, to) { if (!from.length || focus) return; const s = from.pop(); to.push({items: snap(), also: elsewhere(s.also)}); board.items = JSON.parse(s.items); for (const id of sel) if (!byId(id)) sel.delete(id); hideToast(); changed(); }
+function travel(from, to) { if (!from.length || focus) return; const s = from.pop(); to.push({items: snap(), also: elsewhere(s.also), ...setup()}); board.items = JSON.parse(s.items); board.configs = s.configs; board.config = s.config; takeIn(board); for (const id of sel) if (!byId(id)) sel.delete(id); hideToast(); changed(); }
 const undo = () => travel(past, future), redo = () => travel(future, past);
 /** Folds a change that isn't the person's own into the undo history, so undoing never takes it back. */
 function fold(b, put, del = []) {
   if (b !== board) return;
   const into = s => { const m = new Map(JSON.parse(s.items).map(i => [i.id, i])); for (const i of put) m.set(i.id, i); for (const id of del) m.delete(id); return {...s, items: JSON.stringify([...m.values()])}; };
   past = past.map(into); future = future.map(into);
+}
+/** Changes a board's list of configurations, in the undo history too. */
+function eachSetup(b, run) {
+  b.configs = run(b.configs || []); if (b !== board) return;
+  const into = s => ({...s, configs: run(s.configs)}); past = past.map(into); future = future.map(into);
 }
 
 /* ---------- Images ---------- */
@@ -82,7 +91,7 @@ async function finishImages(b) {
     const old = blobs.get(it.src), {blob, r, pal} = await digest(old);
     if (old.size > 6e5 && old.type !== 'image/gif' && blob.size < old.size * .8) { await store.put('blobs', {id: it.src, blob, at: Date.now()}); blobs.set(it.src, blob); cloud?.replace(it.src, blob).catch(() => {}); }
     const now = b.items.find(i => i.id === it.id); if (!now || now.pal) continue;
-    if (Math.abs(r / now.r - 1) > .02 && Math.abs(now.w / now.h / now.r - 1) < .02) now.h = Math.round(now.w / r); // turned by its camera data
+    if (Math.abs(r / now.r - 1) > .02 && Math.abs(now.w / now.h / now.r - 1) < .02) { now.h = Math.round(now.w / r); eachSetup(b, l => l.map(c => refit(c, now))); } // turned by its camera data
     now.r = r; now.pal = pal; fold(b, [now]); if (b === board) render();
     persist(b); cloud?.push();
   } catch { /* An image that can't be read stays as it is. */ }
@@ -144,7 +153,7 @@ function render() {
     fill(e.firstChild, it);
     e.style.zIndex = z++; // not page order, since moving a pin in the page would load it again
   }
-  drawGrounds(lit); if (!act?.moved) org.draw();
+  drawGrounds(lit); if (!act?.moved) { org.draw(); conf.draw(); }
   $('empty').hidden = !!board.items.length;
   if (!sel.size && ['tag', 'group'].includes(opened())) drawer('');
   $('picked').hidden = !sel.size; $('tag').hidden = $('group').hidden = !board.items.some(i => sel.has(i.id) && !i.head); $('remove').textContent = `Delete ${sel.size}`; $('remove').setAttribute('aria-label', `Delete ${sel.size} selected`);
@@ -187,7 +196,7 @@ const box = a => ({x: Math.min(...a.map(i => i.x)), y: Math.min(...a.map(i => i.
 /** Shows everything, or just some items. With `least`, stays at least that close and lets the edges run off the screen. */
 function fit(least = 0, some = board.items) {
   if (!board.items.length) { view = {x: innerWidth / 2, y: innerHeight / 2, z: 1}; return drawView(); }
-  const b = box(some), left = org.inset, wide = innerWidth - left, top = 66, h = innerHeight - top - 86, z = clamp(Math.min((wide - 40) / (b.X - b.x), h / (b.Y - b.y)), Math.max(.08, least), 1);
+  const b = box(some), left = org.inset, wide = innerWidth - left, top = $('changed').hidden ? 66 : 106, h = innerHeight - top - 86, z = clamp(Math.min((wide - 40) / (b.X - b.x), h / (b.Y - b.y)), Math.max(.08, least), 1);
   view = {x: left + wide / 2 - (b.x + b.X) / 2 * z, y: top + h / 2 - (b.y + b.Y) / 2 * z, z}; drawView();
 }
 
@@ -202,7 +211,7 @@ function add(list, at) {
   if (!list.length) return [];
   org.clear(); at ||= middle(); remember();
   for (const it of list) { Object.assign(it, spot(it.w, it.h, at.x, at.y, board.items)); board.items.push(it); }
-  changed(); for (const it of list) els.get(it.id).classList.add('land');
+  takeIn(board); changed(); for (const it of list) els.get(it.id).classList.add('land');
   return list;
 }
 const middle = () => toWorld((innerWidth + org.inset) / 2, innerHeight / 2);
@@ -234,7 +243,7 @@ addEventListener('message', e => {
   const f = [...document.querySelectorAll('.is-pin iframe')].find(f => f.contentWindow === e.source), h = f && e.data?.h, it = f && byId(f.closest('.item')?.dataset.id);
   if (!it || it.type !== 'pin' || e.data.pin !== it.pin || !(h > 60 && h < 6000)) return;
   const r = 600 / h; if (it.r && Math.abs(it.r / r - 1) < .01) return;
-  it.r = r; it.h = Math.round(it.w / r); fold(board, [it]); save(); render();
+  it.r = r; it.h = Math.round(it.w / r); fold(board, [it]); eachSetup(board, l => l.map(c => refit(c, it))); save(); render();
 });
 /** A Figma link stays a link too, and is shown through Figma's own embed, so it follows the file as it changes. */
 function addFigma(link, at) {
@@ -414,6 +423,7 @@ addEventListener('keydown', e => {
     for (const i of board.items) if (sel.has(i.id)) { i.x += k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0; i.y += k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; } changed();
   } else if (k === 'v') setTool('select'); else if (k === 'l') setTool('lasso'); else if (k === 'a') { e.preventDefault(); addMenu(true); }
   else if (k === 'o') { e.preventDefault(); $('organize').click(); }
+  else if (k === 'c') { e.preventDefault(); $('config').click(); }
   else if ((k === 't' || k === 'g') && !$('picked').hidden) { e.preventDefault(); const id = k === 't' ? 'tag' : 'group'; if (!$(id).hidden) $(id).click(); }
 });
 addEventListener('keyup', e => { if (e.key === ' ') space = false; }); addEventListener('blur', () => { space = false; });
@@ -439,18 +449,19 @@ const LINKS = {
   addPin: {name: 'Link to a pin', ask: 'Paste a pin’s link', add: addPin, tip: 'For just the picture, right-click it on Pinterest, choose Copy image, and paste it on the board.'},
   addFigma: {name: 'Link to a Figma frame', ask: 'Paste a frame’s link', add: addFigma, tip: 'The file has to be open to anyone with the link. For a private one, right-click the frame in Figma, choose Copy as PNG, and paste it on the board.'},
 };
-const DRAWERS = ['add', 'view', 'tag', 'group'];
+const DRAWERS = ['add', 'view', 'config', 'tag', 'group'];
 /** Opens one of the toolbar's drawers, or closes them all. */
 function drawer(which) {
   $('linkForm').hidden = $('linkTip').hidden = true; for (const k in LINKS) $(k).hidden = false;
   for (const id of DRAWERS) { $(id + 'Pop').hidden = id !== which; $(id).setAttribute('aria-expanded', id === which); }
   if (which === 'tag' || which === 'group') { org.menu(which, true); $(which + 'Field').focus({preventScroll: true}); }
+  else if (which === 'config') { hideToast(); conf.open(); ($('configList').querySelector('[aria-pressed=true]') || $('configName')).focus({preventScroll: true}); }
   else if (which) $(which + 'Pop').querySelector('button[aria-pressed=true],button').focus({preventScroll: true});
 }
 const addMenu = open => drawer(open ? 'add' : ''), opened = () => DRAWERS.find(id => !$(id + 'Pop').hidden);
 $('select').onclick = () => setTool('select'); $('lasso').onclick = () => setTool(tool === 'lasso' ? 'select' : 'lasso');
 $('add').onclick = () => addMenu(opened() !== 'add'); $('view').onclick = () => drawer(opened() === 'view' ? '' : 'view');
-for (const id of ['tag', 'group']) $(id).onclick = () => drawer(opened() === id ? '' : id);
+for (const id of ['config', 'tag', 'group']) $(id).onclick = () => drawer(opened() === id ? '' : id);
 $('addImage').onclick = () => { addMenu(false); $('file').click(); };
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 let linkKind = '';
@@ -483,6 +494,49 @@ const org = organizer({
 });
 /** Whether an item's middle can be seen, clear of the bars and the organizer. */
 const inView = i => { const x = (i.x + i.w / 2) * view.z + view.x, y = (i.y + i.h / 2) * view.z + view.y; return x > org.inset && x < innerWidth && y > 56 && y < innerHeight - 76; };
+
+/* ---------- Configurations ---------- */
+const current = (b = board) => b.configs?.find(c => c.id === b.config);
+/** Gives things the current configuration doesn't know a place in it. Returns whether there were any. */
+function takeIn(b) {
+  const was = current(b), c = was && adopt(was, b.items); if (!c) return false;
+  b.configs = b.configs.map(x => x === was ? c : x); return true;
+}
+const byTitle = l => [...l].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+const nameTaken = (name, but) => { const t = (board.configs || []).some(c => c !== but && c.name.toLowerCase() === name.toLowerCase()); if (t) toast(`There’s already a configuration called “${name}”.`); return t; };
+const differs = () => { const c = current(); return !!c && !matches(board.items, c.places, uid); };
+/** Puts the board the way a configuration has it. Everything glides to its place. */
+let glideT = 0;
+function useConfig(c) {
+  remember(); board.items = settle(arrange(board.items, c.places, uid), c.places, uid, spot); board.config = c.id; takeIn(board); sel.clear();
+  world.classList.add('glide'); clearTimeout(glideT); glideT = setTimeout(() => world.classList.remove('glide'), 400); changed();
+  if (board.items.length && !board.items.some(inView)) fit();
+}
+const back = {label: 'Undo', run: undo};
+const conf = configurator({
+  list: () => byTitle(board.configs || []), current, changed: differs, close: () => drawer(''),
+  unsaved: () => { const c = current(); return c ? differs() : board.items.length > 0 && !(board.configs || []).some(c => matches(board.items, c.places, uid)); },
+  save(name) {
+    if (nameTaken(name)) return false;
+    if ((board.configs || []).length >= MOST) { toast(`A board can have ${MOST} configurations. Delete one to add another.`); return false; }
+    const first = !board.configs?.length, c = {id: uid(), name, places: placesOf(board.items)}; remember(); board.configs = [...board.configs || [], c]; board.config = c.id; drawer(''); changed();
+    toast(first ? `“${name}” saved. You can come back to it any time.` : `“${name}” saved.`, back);
+  },
+  update(quiet) {
+    const c = current(); if (!c) return; remember(); board.configs = board.configs.map(x => x === c ? {...c, places: placesOf(board.items)} : x); changed();
+    if (!quiet) toast(`“${c.name}” updated.`, back);
+  },
+  reset() { const c = current(); if (!c) return; useConfig(c); toast(`Back to “${c.name}”.`, back); },
+  use(c) { c = board.configs.find(x => x.id === c.id); if (!c) return; useConfig(c); toast(`Switched to “${c.name}”.`, back); },
+  rename(c, name) {
+    name = name.trim(); if (!name || name === c.name) return; if (nameTaken(name, c)) return false;
+    remember(); board.configs = board.configs.map(x => x.id === c.id ? {...x, name} : x); changed();
+  },
+  drop(c) {
+    remember(); board.configs = board.configs.filter(x => x.id !== c.id); if (board.config === c.id) board.config = null; changed();
+    toast(`“${c.name}” deleted. Everything on the board stays where it is.`, back);
+  },
+});
 
 const dark = () => document.documentElement.dataset.theme === 'dark';
 const OS = matchMedia('(prefers-color-scheme:dark)'), kept = (k, or) => { try { return localStorage.getItem(k) || or; } catch { return or; } };
@@ -688,8 +742,8 @@ addEventListener('resize', () => { if (focus) { if (focus.spots.length > 4 && sm
 
 /* ---------- Boards ---------- */
 function show(b) {
-  if (focus) closeFocus(); flush(); stopAct(); board = b; past = []; future = []; sel.clear(); org.reset(); for (const m of [els, grounds]) { m.forEach(e => e.remove()); m.clear(); }
-  render(); if (b.view && Number.isFinite(b.view.z)) { view = {...b.view}; drawView(); } else fit(b.sample && !small() ? .7 : b.sample ? .55 : 0);
+  if (focus) closeFocus(); flush(); stopAct(); board = b; past = []; future = []; sel.clear(); org.reset(); conf.fresh(); for (const m of [els, grounds]) { m.forEach(e => e.remove()); m.clear(); }
+  if (takeIn(b)) save(); render(); if (b.view && Number.isFinite(b.view.z)) { view = {...b.view}; drawView(); } else fit(b.sample && !small() ? .7 : b.sample ? .55 : 0);
   try { localStorage.setItem('mudbard', b.id); } catch {} listBoards(); finishImages(b);
 }
 function listBoards() {
@@ -785,7 +839,7 @@ async function signedIn(client, who, fresh) {
   if (was && was !== who.id) { await forgetAccount(); org.forget(); }
   let live = false; const came = [];
   cloud = sync(client, who.id, {
-    boards: () => boards, clean,
+    boards: () => boards, clean, cleanConfig,
     async set(b) { boards = boards.filter(x => x.id !== b.id); boards.push(b); came.push(b); byName(); listBoards(); await persist(b); if (live && !openWanted()) toast(`New board: “${b.name}”.`, {label: 'Open', run: () => show(b)}); },
     async drop(id) { const b = boards.find(x => x.id === id); await forget(id); if (b && live) toast(`“${b.name}” was deleted on another device.`); },
     took(b, {put, del}, z) {
@@ -793,10 +847,15 @@ async function signedIn(client, who, fresh) {
       for (const n of put) { const i = b.items.find(x => x.id === n.id); if (i) { for (const k of Object.keys(i)) if (!(k in n)) delete i[k]; Object.assign(i, n); } else { b.items.push(n); fresh++; } }
       if (b === board && focus && del.includes(focus.it.id)) closeFocus();
       b.items = b.items.filter(i => !del.includes(i.id)).map((i, n) => [z(i.id), n, i]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
-      listBoards(); if (b !== board) return void persist(b);
+      const fitted = takeIn(b); listBoards(); if (b !== board) { if (fitted) cloud?.push(); return void persist(b); }
       fold(b, put, del); for (const id of del) sel.delete(id); if (focus && !focus.edited) focus.before = snap();
       persist(b); render(); finishImages(b); cloud?.push();
       if (fresh && live) toast(fresh > 1 ? `${fresh} new things on this board.` : 'Something new on this board.', focus ? null : {label: 'Show all', run: () => fit()});
+    },
+    /** Configurations that came from online, and which one the board is in, if that changed there. */
+    tookConfigs(b, {put, del, config}) {
+      const ids = new Set([...put.map(c => c.id), ...del]); if (ids.size) eachSetup(b, l => [...l.filter(c => !ids.has(c.id)), ...put]);
+      if (config !== undefined) b.config = config; persist(b); if (b === board) render();
     },
     async first(count) { const s = boards.find(b => b.sample); if (s && count) await forget(s.id); else if (s) delete s.sample; live = true; },
     stuck: m => toast(m),
