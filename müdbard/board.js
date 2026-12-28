@@ -10,6 +10,7 @@ import {organizer} from './organize.js';
 import {MOST, placesOf, arrange, matches, fingerprint, settle, adopt, refit, cleanConfig} from './configs.js';
 import {configurator} from './configure.js';
 import {picker} from './picker.js';
+import {connectSteps} from './apps.js';
 import {figmaOf, isFigma, pageOf, embedOf, isSvg, isLayers} from './figma.js';
 
 const $ = id => document.getElementById(id);
@@ -85,7 +86,7 @@ async function keepImage(blob, wide = 280, known = true) {
   await store.put('blobs', f); blobs.set(f.id, f.blob); urls.set(f.id, Promise.resolve(URL.createObjectURL(f.blob)));
   return setTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal}, known ? d.sure : []);
 }
-/** Images Claude added arrive as plain files. Pulls their colors, and lightens the heavy ones for next time. */
+/** Images an AI app added arrive as plain files. Pulls their colors, and lightens the heavy ones for next time. */
 async function finishImages(b) {
   for (const it of b.items.filter(i => i.type === 'image' && !i.pal)) try {
     if (!await urlFor(it.src)) continue;
@@ -881,14 +882,15 @@ async function signedIn(client, who, fresh) {
   if (came.length && board !== came.at(-1)) show(came.at(-1));
   toast(boards.length > 1 ? 'You’re signed in. Open the menu for My boards.' : 'You’re signed in. This board is saved online now.');
 }
-function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('connect').textContent = user ? 'Connect Claude' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; }
+function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('connect').textContent = user ? 'Connect AI' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; }
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
 const LOCAL = 'http://127.0.0.1:8000', preview = ['127.0.0.1', 'localhost'].includes(location.hostname) && location.origin !== LOCAL && !API.startsWith('http://127.');
 $('google').disabled = preview; $('here').hidden = !preview;
 /** Opens a window with nothing else left open behind it. */
 function openWindow(d) { drawer(''); if ($('nav').classList.contains('open')) $('toggle').click(); if (!d.open) d.showModal(); }
 function openDialog(title = user ? 'Settings' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); }
-$('connect').onclick = () => openDialog(user ? 'Connect Claude' : 'Sign in');
+connectSteps($('apps'), $('howto'));
+$('connect').onclick = () => openDialog(user ? 'Connect AI' : 'Sign in');
 $('settings').onclick = () => openDialog();
 $('myBoards').onclick = () => { rowEdit = null; listBoards(); $('newName').value = ''; openWindow($('mine')); };
 $('mine').onclick = e => { if (e.target === $('mine') || e.target.closest('.x')) $('mine').close(); };

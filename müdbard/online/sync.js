@@ -133,7 +133,7 @@ export function sync(db, user, page) {
   }
   const all = async () => { await pull(); await pushAll(); };
 
-  /** Someone else wrote: Claude, or this account on another device. */
+  /** Someone else wrote: an AI app, or this account on another device. */
   function heard({table, eventType, new: row, old}) {
     if (row?.writer === ME) return;
     if (table === 'boards') return void queue(eventType === 'INSERT' || eventType === 'DELETE' && bases.has(old.id) ? pull : async () => {

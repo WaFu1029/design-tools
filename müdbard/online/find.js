@@ -1,4 +1,4 @@
-// Image and logo search for the page itself, no Claude needed. All of it needs someone signed in.
+// Image and logo search for the page itself, no AI app needed. All of it needs someone signed in.
 import {CONNECTOR, KEY} from './config.js';
 
 async function ask(db, what, body) {

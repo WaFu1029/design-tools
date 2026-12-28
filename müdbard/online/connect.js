@@ -1,4 +1,4 @@
-// The page Claude sends people to when they connect Müdbard: sign in, then allow or refuse.
+// The page an AI app sends people to when they connect Müdbard: sign in, then allow or refuse.
 import {supabase} from './config.js';
 
 const $ = id => document.getElementById(id);
@@ -9,7 +9,7 @@ function show(title, lines, buttons = []) {
     const b = el('button', t); b.type = 'button'; b.className = main ? 'btn pri' : 'btn';
     b.onclick = async () => {
       for (const x of $('acts').children) x.disabled = true;
-      try { await run(); } catch (e) { console.warn(e); show('That didn’t work', ['Go back to Claude and connect Müdbard again.']); }
+      try { await run(); } catch (e) { console.warn(e); show('That didn’t work', ['Go back to your AI app and connect Müdbard again.']); }
     };
     return b;
   }));
@@ -22,7 +22,7 @@ const leave = url => { if (/^(javascript|data|blob|vbscript):/i.test(url.trim())
 async function start() {
   if (top !== self) return show('Open this page on its own', ['For your safety, connecting doesn’t work inside another site.']);
   const q = new URLSearchParams(location.search), id = q.get('authorization_id');
-  if (!id) return show('Nothing to connect', ['This page opens by itself when you connect Müdbard in Claude.']);
+  if (!id) return show('Nothing to connect', ['This page opens by itself when you connect Müdbard in an AI app.']);
   const db = await supabase(), session = ok(await db.auth.getSession()).session; // also finishes a sign-in that just came back
   const here = `${location.origin}${location.pathname}?authorization_id=${encodeURIComponent(id)}`;
   history.replaceState(null, '', here);
@@ -33,7 +33,7 @@ async function start() {
   ], [['Continue with Google', google, true]]);
 
   const {data: d, error} = await db.auth.oauth.getAuthorizationDetails(id);
-  if (error) return show('This request has expired', ['Go back to Claude and connect Müdbard again.']);
+  if (error) return show('This request has expired', ['Go back to your AI app and connect Müdbard again.']);
   if (!('authorization_id' in d)) return leave(d.redirect_url); // allowed before
   let place = d.redirect_uri || ''; try { const u = new URL(place); place = u.host || u.protocol; } catch {}
   show(`Connect ${d.client?.name || 'an app'} to Müdbard?`, [
