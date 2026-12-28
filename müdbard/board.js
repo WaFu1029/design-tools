@@ -92,6 +92,11 @@ function fill(body, it) {
     if (img.dataset.src !== it.src) { img.dataset.src = it.src; if (it.pal?.[0]) body.style.background = it.pal[0].hex; urlFor(it.src).then(u => { if (u && img.dataset.src === it.src) img.src = u; }); }
     return;
   }
+  if (it.type === 'pin') {
+    let f = body.querySelector('iframe');
+    if (!f) { f = el('iframe'); f.src = `https://assets.pinterest.com/ext/embed.html?id=${it.pin}`; f.title = 'Pin from Pinterest'; f.tabIndex = -1; f.setAttribute('scrolling', 'no'); f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); body.append(f); }
+    f.style.transform = `scale(${it.w / 345})`; f.style.height = it.h / it.w * 345 + 'px'; return;
+  }
   if (it.type === 'type') Object.assign(body.style, {color: it.hex, fontFamily: `"${it.font}", Geist, sans-serif`, fontSize: it.size + 'px'});
   else Object.assign(body.style, {background: it.hex, color: inkOn(it.hex)});
   if (it.type === 'color') body.replaceChildren(el('span', 'hex', it.hex)); else body.textContent = it.text;
@@ -104,16 +109,15 @@ function make(it) {
 function render() {
   const here = new Set(board.items.map(i => i.id));
   for (const [id, e] of els) if (!here.has(id)) { e.remove(); els.delete(id); }
-  let prev = null;
+  let z = 0;
   for (const it of board.items) {
-    const e = els.get(it.id) || make(it), land = e.classList.contains('land');
+    const e = els.get(it.id) || world.appendChild(make(it)), land = e.classList.contains('land');
     e.className = `item ${looks(it)}${sel.has(it.id) ? ' sel' : ''}${land ? ' land' : ''}${focus?.it.id === it.id ? ' away' : ''}`;
     e.style.transform = `translate(${it.x}px,${it.y}px)`; e.style.width = it.w + 'px'; e.style.height = it.h + 'px'; e.style.setProperty('--h', it.h + 'px');
     e.children[1].textContent = label(it);
-    e.setAttribute('aria-label', [it.title || (it.type === 'note' || it.type === 'type' ? it.text.slice(0, 80) || 'Empty note' : it.type === 'color' ? it.hex : 'Image'), it.tags?.join(', ')].filter(Boolean).join('. '));
+    e.setAttribute('aria-label', [it.title || (it.type === 'note' || it.type === 'type' ? it.text.slice(0, 80) || 'Empty note' : it.type === 'color' ? it.hex : it.type === 'pin' ? 'Pin from Pinterest' : 'Image'), it.tags?.join(', ')].filter(Boolean).join('. '));
     fill(e.firstChild, it);
-    if ((prev ? prev.nextSibling : world.firstChild) !== e) prev ? prev.after(e) : world.prepend(e);
-    prev = e;
+    e.style.zIndex = z++; // not page order, since moving a pin in the page would load it again
   }
   $('empty').hidden = !!board.items.length;
   $('picked').hidden = !sel.size; $('remove').textContent = `Delete ${sel.size}`; $('remove').setAttribute('aria-label', `Delete ${sel.size} selected`);
@@ -161,8 +165,16 @@ async function addFiles(files, at) {
   if (bad) toast(`${countOf(bad, 'file')} couldn’t be opened as an image.`);
 }
 const noteItem = text => ({id: uid(), type: 'note', w: 240, h: 120, text, hex: '#ffe27a'});
+/** Pinterest's terms bar copying pins, so a pin stays a link and is shown through Pinterest's own embed. */
+function addPin(link, at) {
+  let u; try { u = new URL(/^https?:/i.test(link) ? link : 'https://' + link); } catch { u = null; }
+  const id = u && /(^|\.)pinterest(\.[a-z]{2,3}){1,2}$/.test(u.hostname) && u.pathname.match(/^\/pin\/(?:.*--)?(\d{5,25})(?:\/|$)/)?.[1];
+  if (!id) { toast(u?.hostname === 'pin.it' ? 'That’s a short link. Open it in your browser, then copy the full address of the pin.' : 'That isn’t a link to a pin. It should look like pinterest.com/pin/123456.'); return false; }
+  reveal(add([{id: uid(), type: 'pin', pin: id, from: `https://www.pinterest.com/pin/${id}/`, w: 276, h: 440}], at)); return true;
+}
 async function addText(text, at) {
   const t = text.trim(); if (!t) return;
+  if (/^(https?:\/\/)?([\w-]+\.)?(pinterest(\.[a-z]{2,3}){1,2}|pin\.it)\/\S+$/i.test(t)) return void addPin(t, at);
   if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#' + t.replace('#', '').toLowerCase()}], at));
   if (/^https?:\/\/\S+$/.test(t)) {
     try {
@@ -289,11 +301,14 @@ addEventListener('drop', e => {
 });
 
 /* ---------- Toolbar ---------- */
-function addMenu(open) { $('addPop').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('addImage').focus({preventScroll: true}); }
+function addMenu(open) { $('pinForm').hidden = true; $('addPin').hidden = false; $('addPop').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('addImage').focus({preventScroll: true}); }
 $('select').onclick = () => setTool('select'); $('lasso').onclick = () => setTool(tool === 'lasso' ? 'select' : 'lasso');
 $('add').onclick = () => addMenu($('addPop').hidden);
 $('addImage').onclick = () => { addMenu(false); $('file').click(); };
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('addPin').onclick = () => { $('addPin').hidden = true; $('pinForm').hidden = false; $('pinUrl').value = ''; $('pinUrl').focus(); };
+$('pinForm').onsubmit = e => { e.preventDefault(); const v = $('pinUrl').value.trim(); if (v && addPin(v)) { addMenu(false); $('add').focus(); } };
+$('pinUrl').onkeydown = e => { if (e.key === 'Escape') { addMenu(false); $('add').focus(); } };
 $('addNote').onclick = () => { addMenu(false); const a = add([noteItem('')]); reveal(a); openFocus(a[0]); };
 $('addColor').onclick = () => { addMenu(false); const a = add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#2340e8'}]); reveal(a); openFocus(a[0]); };
 $('remove').onclick = remove;
@@ -308,6 +323,7 @@ function layout() {
   const w = Math.round(it.w * k), h = Math.round(it.h * k), a = Math.max(w / 2, 90), b = h / 2;
   Object.assign(hero.style, {left: cx - w / 2 + 'px', top: cy - b + 'px', width: w + 'px', height: h + 'px'});
   if (it.type === 'type') hero.querySelector('.body').style.fontSize = it.size * k + 'px';
+  if (it.type === 'pin') fill(hero.querySelector('.body'), {...it, w, h});
   ask.style.left = cx + 'px'; ask.style.top = cy + b + 22 + 'px';
   const at = tiny ? [[-W * .23, -b - 62], [W * .23, -b - 104], [-W * .23, b + 148], [W * .23, b + 190]]
     : [[-20, -b - 84], [-a - 170, -b * .5 - 10], [a + 190, -b * .55 - 20], [-Math.max(a, 150) - 130, b + 26], [Math.max(a, 150) + 150, b + 40]];
@@ -364,9 +380,9 @@ const link = (text, href) => { const a = el('a', '', text); a.href = href; a.tar
 /** The line under the input: where pictures come from. Pixabay asks for this to be shown. */
 function sources() {
   const {foot, it} = focus; foot.replaceChildren();
-  if (it.from) foot.append('This image: ', link(it.credit || new URL(it.from).hostname.replace(/^www\./, ''), it.from), '. ');
+  if (it.from) foot.append(it.type === 'pin' ? 'This pin: ' : 'This image: ', link(it.credit || new URL(it.from).hostname.replace(/^www\./, ''), it.from), '. ');
   if (db) foot.append('Pictures from ', link('Pixabay', 'https://pixabay.com/'), ', logos from ', link('Simple Icons', 'https://simpleicons.org/'));
-  else foot.append('Showing sample pieces. ', btn('', 'Sign in', () => $('dlg').showModal()), ' to search.');
+  else foot.append('Showing sample pieces. ', btn('', 'Sign in', () => openDialog()), ' to search.');
 }
 function offer() {
   for (const p of focus.spots) p.e.remove();
@@ -377,7 +393,7 @@ function makeSpot(text, i) {
   const p = {text, e: el('div', 'spot'), tiles: [], on: false, pinned: false}, tag = el('div', 'tag');
   p.word = btn('word', `[${text}]`, () => { p.pinned = !p.pinned || !p.on; p.pinned ? pick(p) : drop(p); });
   p.word.setAttribute('aria-expanded', false);
-  p.plus = btn('plus', null, () => addAll(p)); p.plus.append(el('i', '', '+')); p.plus.setAttribute('aria-label', `Add ${text} pictures to the board`); p.plus.title = 'Add these to the board';
+  p.plus = btn('plus', '+', () => addAll(p)); p.plus.setAttribute('aria-label', `Add ${text} pictures to the board`); p.plus.title = 'Add these to the board';
   tag.style.animationDelay = 120 + i * 45 + 'ms'; tag.append(p.word, p.plus); p.e.append(tag);
   p.e.onpointerenter = e => { if (e.pointerType !== 'mouse') return; clearTimeout(overT); overT = setTimeout(() => pick(p), p.on ? 0 : db ? 250 : 60); };
   p.e.onpointerleave = e => { if (e.pointerType !== 'mouse') return; clearTimeout(overT); if (!p.pinned) overT = setTimeout(() => drop(p), 140); };
@@ -485,7 +501,8 @@ function clean(i) {
       for (const k of ['gray', 'flip']) if (typeof i[k] === 'boolean') o[k] = i[k];
       for (const k of ['title', 'credit']) if (typeof i[k] === 'string') o[k] = i[k].slice(0, 200);
       if (/^https?:\/\//.test(i.from) && URL.canParse(i.from)) o.from = String(i.from).slice(0, 2000);
-    } else if (i.type === 'color') o.hex = hex(i.hex);
+    } else if (i.type === 'pin') { if (!/^\d{5,25}$/.test(i.pin)) return null; o.pin = String(i.pin); o.from = `https://www.pinterest.com/pin/${o.pin}/`; }
+    else if (i.type === 'color') o.hex = hex(i.hex);
     else if (i.type === 'note' || i.type === 'type') {
       o.text = String(i.text ?? '').slice(0, 5000); o.hex = hex(i.hex);
       if (i.type === 'type') { o.font = String(i.font || 'Geist').replace(/["\\\n]/g, '').slice(0, 60); o.size = num(i.size, 4, 2000); if (i.head) o.head = true; }
@@ -502,7 +519,7 @@ function openWanted(last) {
   const b = wanted && boards.find(x => x.id === wanted);
   if (b) { wanted = ''; if (b !== board) show(b); return true; }
   if (!wanted || !last) return;
-  if (user) { wanted = ''; toast('That board isn’t in this account.'); } else { toast('Sign in to open that board.'); if (!$('dlg').open) $('dlg').showModal(); }
+  if (user) { wanted = ''; toast('That board isn’t in this account.'); } else { toast('Sign in to open that board.'); openDialog(); }
 }
 /** Takes a board off this device without touching the online copy. */
 async function forget(id) {
@@ -536,11 +553,13 @@ async function signedIn(client, who) {
   });
   await cloud.start(); openWanted(true);
 }
-function account() { $('signedOut').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; if (focus) { sources(); offer(); layout(); } }
+function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('signedOut').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; if (focus) { sources(); offer(); layout(); } }
 // Google sends people back to the public page only, so signing in from a preview would strand them there.
 const preview = ['127.0.0.1', 'localhost'].includes(location.hostname) && !API.startsWith('http://127.');
 $('google').disabled = preview; $('here').hidden = !preview;
-$('connect').onclick = () => $('dlg').showModal();
+function openDialog(title = user ? 'Settings' : 'Sign in') { $('dlgTitle').textContent = title; if (!$('dlg').open) $('dlg').showModal(); }
+$('connect').onclick = () => openDialog('Connect müdbard to Claude');
+$('settings').onclick = () => openDialog();
 $('dlg').onclick = e => { if (e.target === $('dlg') || e.target.closest('.x')) $('dlg').close(); };
 $('google').onclick = async () => {
   $('google').disabled = true; flush(); if (wanted) try { sessionStorage.setItem('mudbard-wanted', wanted); } catch {}

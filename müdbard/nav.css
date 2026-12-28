@@ -39,8 +39,8 @@ body{margin:0;background:#fff;color:var(--ink);font:400 14px/18.2px Geist,sans-s
 
 /* Warren wants these in the menu. Google's sign-in check needs them on this page, so keep them as plain links in the HTML. */
 .legal{display:flex;gap:16px}
-.legal a{color:#6b6b6b;letter-spacing:-.14px;text-decoration:none}
-.legal a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-.legal a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.legal :is(a,button){padding:0;background:none;color:#6b6b6b;letter-spacing:-.14px;text-decoration:none}
+.legal :is(a,button):hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.legal :is(a,button):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 @media(prefers-reduced-motion:reduce){.nav *,.nav{transition:none!important}}

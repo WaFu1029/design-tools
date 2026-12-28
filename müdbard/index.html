@@ -48,7 +48,7 @@
         <h2>Ask for</h2>
         <ul><li>More like this</li><li>The opposite</li><li>Groups by feeling</li><li>A tighter edit</li><li>What’s missing</li><li>A palette</li><li>A name for it</li></ul>
       </section>
-      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a></p>
+      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><button id="settings" type="button">Sign in</button></p>
     </div>
   </div>
 </nav>
@@ -68,6 +68,8 @@
     <div class="box" id="picked" hidden><button id="remove" type="button"></button></div>
     <div class="pop" id="addPop" hidden>
       <button id="addImage" type="button">Images from your device</button>
+      <button id="addPin" type="button">Pinterest link</button>
+      <form id="pinForm" hidden><input id="pinUrl" inputmode="url" autocomplete="off" placeholder="Paste a pin’s link" aria-label="Link to a pin"><button type="submit">Add</button></form>
       <button id="addNote" type="button">Note</button>
       <button id="addColor" type="button">Color</button>
     </div>
@@ -79,19 +81,19 @@
 
 <dialog class="dlg" id="dlg" aria-labelledby="dlgTitle">
   <button class="x" type="button" aria-label="Close">×</button>
+  <h2 id="dlgTitle"></h2>
   <div id="signedOut">
-    <h2 id="dlgTitle">Connect müdbard to Claude</h2>
     <p>Sign in to keep your boards online. Then Claude can read them, group them and add to them, on the Claude plan you already have.</p>
     <button class="main" id="google" type="button">Continue with Google</button>
     <p id="here" hidden>Signing in only works on the public page. This is the local preview.</p>
     <p>By continuing you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy policy</a>.</p>
   </div>
   <div id="signedIn" hidden>
-    <h2>Add müdbard to Claude</h2>
-    <ol><li>In Claude, open Settings, then Connectors.</li><li>Choose “Add custom connector” and paste this address.</li><li>Ask Claude to add to your board.</li></ol>
-    <div class="addr"><code id="address"></code><button class="plain" id="copy" type="button">Copy</button></div>
     <p id="who"></p>
     <button class="plain" id="signOut" type="button">Sign out</button>
+    <h3>Use it with Claude</h3>
+    <ol><li>In Claude, open Settings, then Connectors.</li><li>Choose “Add custom connector” and paste this address.</li><li>Ask Claude to add to your board.</li></ol>
+    <div class="addr"><code id="address"></code><button class="plain" id="copy" type="button">Copy</button></div>
   </div>
 </dialog>
 <script src="nav.js"></script>
