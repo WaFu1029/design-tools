@@ -36,16 +36,12 @@ at.grid = get('mudbard-grid') || 'dots'; }
     <svg width="22" viewBox="0 0 162 62" fill="currentColor" aria-hidden="true"><circle cx="31" cy="31" r="31"/><circle cx="131" cy="31" r="31"/><path d="M31 24.5h100v13H31z"/></svg>
   </a>
   <button class="top" id="toggle" type="button" aria-expanded="false" aria-controls="about">
-    <span class="name">müdbard</span><span class="sign" aria-hidden="true"></span>
+    <span class="name">müdbard</span><span class="at" id="boardName"></span><span class="sign" aria-hidden="true"></span>
   </button>
-  <button class="cta" id="connect" type="button">Connect</button>
+  <button class="cta" id="connect" type="button">Sign in</button>
   <div class="clip">
     <div class="about" id="about">
       <p class="intro">A moodboard with an AI beside you. It groups and curates the inspiration you collect, and goes looking for more based on what you want.</p>
-      <section class="boards" id="boards" hidden>
-        <h2>Boards</h2>
-        <ul></ul>
-      </section>
       <section>
         <h2>Collect</h2>
         <ul><li>Images</li><li>Links</li><li>Colors</li><li>Type</li><li>Notes</li><li>Screenshots</li><li>Palettes</li></ul>
@@ -54,7 +50,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
         <h2>Ask for</h2>
         <ul><li>More like this</li><li>The opposite</li><li>Groups by feeling</li><li>A tighter edit</li><li>What’s missing</li><li>A palette</li><li>A name for it</li></ul>
       </section>
-      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><button id="settings" type="button">Sign in</button></p>
+      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><button id="myBoards" type="button">My boards</button><button id="settings" type="button">Sign in</button></p>
     </div>
   </div>
 </nav>
@@ -118,6 +114,15 @@ at.grid = get('mudbard-grid') || 'dots'; }
     <h3>Use it with Claude</h3>
     <ol><li>In Claude, open Settings, then Connectors.</li><li>Choose “Add custom connector” and paste this address.</li><li>Ask Claude to add to your board.</li></ol>
     <div class="addr"><code id="address"></code><button class="plain" id="copy" type="button">Copy</button></div>
+  </div>
+</dialog>
+<dialog class="dlg" id="mine" aria-labelledby="mineTitle">
+  <button class="x" type="button" aria-label="Close">×</button>
+  <h2 id="mineTitle">My boards</h2>
+  <div>
+    <ul class="boards" id="boardList"></ul>
+    <form class="new" id="newForm"><input id="newName" maxlength="80" autocomplete="off" placeholder="Name a new board" aria-label="Name of the new board"><button class="main" type="submit">Create</button></form>
+    <button class="plain" id="keep" type="button">Sign in to keep your boards online</button>
   </div>
 </dialog>
 <script src="nav.js"></script>

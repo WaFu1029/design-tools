@@ -611,9 +611,11 @@ function show(b) {
   try { localStorage.setItem('mudbard', b.id); } catch {} listBoards(); finishImages(b);
 }
 function listBoards() {
-  $('boards').hidden = boards.length < 2;
-  $('boards').querySelector('ul').replaceChildren(...boards.map(b => { const li = el('li'), x = btn('', b.name, () => { if (b !== board) show(b); $('toggle').click(); }); x.setAttribute('aria-current', b === board); li.append(x); return li; }));
-  $('boards').querySelector('ul').style.gridTemplateRows = `repeat(${Math.ceil(boards.length / 2)},auto)`;
+  $('boardName').textContent = boards.length > 1 ? board?.name || '' : '';
+  $('boardList').replaceChildren(...boards.map(b => {
+    const li = el('li'), x = btn('', b.name, () => { $('mine').close(); if (b !== board) show(b); }), n = b.items.length;
+    x.setAttribute('aria-current', b === board); x.append(el('span', '', n === 1 ? '1 thing' : `${n} things`)); li.append(x); return li;
+  }));
 }
 const byName = () => boards.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
 function newBoard(name, items = [], extra) { const b = {id: uid(), name, items, at: Date.now(), ...extra}; boards.push(b); byName(); show(b); save(); return b; }
@@ -662,14 +664,14 @@ async function forget(id) {
   if (b === board) { if (boards.length) show(boards[0]); else newBoard('Board 1'); } listBoards();
 }
 const forgetAccount = async () => { for (const b of await store.all('bases')) { await forget(b.id); await store.del('bases', b.id); } };
-async function signedIn(client, who) {
+async function signedIn(client, who, fresh) {
   user = who; db = client; account();
   let was = null; try { was = localStorage.getItem('mudbard-user'); localStorage.setItem('mudbard-user', who.id); } catch {}
   if (was && was !== who.id) { await forgetAccount(); org.forget(); }
-  let live = false;
+  let live = false; const came = [];
   cloud = sync(client, who.id, {
     boards: () => boards, clean,
-    async set(b) { boards = boards.filter(x => x.id !== b.id); boards.push(b); byName(); listBoards(); await persist(b); if (live && !openWanted()) toast(`New board: “${b.name}”.`, {label: 'Open', run: () => show(b)}); },
+    async set(b) { boards = boards.filter(x => x.id !== b.id); boards.push(b); came.push(b); byName(); listBoards(); await persist(b); if (live && !openWanted()) toast(`New board: “${b.name}”.`, {label: 'Open', run: () => show(b)}); },
     async drop(id) { const b = boards.find(x => x.id === id); await forget(id); if (b && live) toast(`“${b.name}” was deleted on another device.`); },
     took(b, {put, del}, z) {
       let fresh = 0;
@@ -684,15 +686,25 @@ async function signedIn(client, who) {
     async first(count) { const s = boards.find(b => b.sample); if (s && count) await forget(s.id); else if (s) delete s.sample; live = true; },
     stuck: m => toast(m),
   });
-  await cloud.start(); openWanted(true);
+  await cloud.start(); if (openWanted(true) || !fresh) return;
+  // Just signed in: show that it worked by opening their newest online board, not whatever was here before.
+  if (came.length && board !== came.at(-1)) show(came.at(-1));
+  toast(boards.length > 1 ? 'You’re signed in. Open the menu for My boards.' : 'You’re signed in. This board is saved online now.');
 }
-function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('signedOut').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; if (focus) { sources(); offer(); layout(); } }
+function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('connect').textContent = user ? 'Connect Claude' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; if (focus) { sources(); offer(); layout(); } }
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
 const LOCAL = 'http://127.0.0.1:8000', preview = ['127.0.0.1', 'localhost'].includes(location.hostname) && location.origin !== LOCAL && !API.startsWith('http://127.');
 $('google').disabled = preview; $('here').hidden = !preview;
 function openDialog(title = user ? 'Settings' : 'Sign in') { $('dlgTitle').textContent = title; if (!$('dlg').open) $('dlg').showModal(); }
-$('connect').onclick = () => openDialog('Connect müdbard to Claude');
+$('connect').onclick = () => openDialog(user ? 'Connect Claude' : 'Sign in');
 $('settings').onclick = () => openDialog();
+$('myBoards').onclick = () => { listBoards(); $('newName').value = ''; $('mine').showModal(); };
+$('mine').onclick = e => { if (e.target === $('mine') || e.target.closest('.x')) $('mine').close(); };
+$('keep').onclick = () => { $('mine').close(); openDialog(); };
+$('newForm').onsubmit = e => {
+  e.preventDefault(); let n = 1; while (boards.some(b => b.name === `Board ${n}`)) n++;
+  $('mine').close(); newBoard($('newName').value.trim() || `Board ${n}`);
+};
 $('dlg').onclick = e => { if (e.target === $('dlg') || e.target.closest('.x')) $('dlg').close(); };
 $('google').onclick = async () => {
   $('google').disabled = true; flush(); if (wanted) try { sessionStorage.setItem('mudbard-wanted', wanted); } catch {}
@@ -710,15 +722,15 @@ $('signOut').onclick = async () => {
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(CONNECTOR); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000); } catch { getSelection().selectAllChildren($('address')); } };
 addEventListener('hashchange', () => { if (readHash()) openWanted(true); });
 async function resume() {
-  const q = new URLSearchParams(location.search), back = q.has('code'), no = q.get('error_description');
-  if (no) { history.replaceState(null, '', location.pathname); toast(q.get('error') === 'access_denied' ? 'Signing in was cancelled.' : 'Signing in didn’t work. Try again.'); }
+  const q = new URLSearchParams(location.search), back = q.has('code'), h = new URLSearchParams(location.hash.slice(1)), no = q.get('error_description') || h.get('error_description');
+  if (no) { history.replaceState(null, '', location.pathname); console.warn('müdbard sign-in', no); toast((q.get('error') || h.get('error')) === 'access_denied' ? 'Signing in was cancelled.' : 'Signing in didn’t work. Try again.'); }
   try { const w = sessionStorage.getItem('mudbard-wanted'); if (w) { wanted ||= w; sessionStorage.removeItem('mudbard-wanted'); } } catch {}
   let had = false; try { had = Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); } catch {}
   if (!had && !back) return void openWanted(true);
   try {
     const client = await supabase(), {data} = await client.auth.getSession();
     if (back) history.replaceState(null, '', location.pathname);
-    if (data.session) await signedIn(client, data.session.user); else { if (back) toast('Signing in didn’t work. Try again.'); openWanted(true); }
+    if (data.session) await signedIn(client, data.session.user, back); else { if (back) toast('Signing in didn’t work. Try again.'); openWanted(true); }
   } catch (e) { console.warn(e); toast('Your online boards can’t be reached right now. Changes stay in this browser until they can.'); }
 }
 
