@@ -543,7 +543,7 @@ const conf = configurator({
     if (!quiet) toast(`“${c.name}” updated.`, back);
   },
   reset() { const c = current(); if (!c) return; useConfig(c); toast(`Back to “${c.name}”.`, back); },
-  use(c) { c = board.configs.find(x => x.id === c.id); if (!c) return; useConfig(c); toast(`Switched to “${c.name}”.`, back); },
+  use(c) { c = board.configs.find(x => x.id === c.id); if (!c) return; useConfig(c); toast(`Switched to “${c.name}”.`); },
   rename(c, name) {
     name = name.trim(); if (!name || name === c.name) return; if (nameTaken(name, c)) return false;
     remember(); board.configs = board.configs.map(x => x.id === c.id ? {...x, name} : x); changed();
@@ -934,7 +934,10 @@ function hideToast() { clearTimeout(toastT); $('toast').hidden = true; }
 function toast(msg, action) {
   const t = $('toast'); t.replaceChildren(el('span', '', msg)); t.classList.toggle('up', !!opened());
   if (action) t.append(btn('', action.label, () => { hideToast(); action.run(); }));
-  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(hideToast, action ? 9000 : 4500);
+  t.hidden = false; clearTimeout(toastT);
+  // Gone about as soon as it is read, with a little longer to reach a button. It waits while the pointer is on it.
+  const read = msg.length * 45, go = () => { clearTimeout(toastT); toastT = setTimeout(hideToast, action ? clamp(read + 2500, 4000, 6000) : clamp(read, 2000, 4500)); };
+  t.onpointerenter = () => clearTimeout(toastT); t.onpointerleave = go; go();
 }
 
 /* ---------- Start ---------- */
