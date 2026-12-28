@@ -126,7 +126,7 @@ function render() {
 }
 let viewT = 0;
 function drawView() {
-  const {x, y, z} = view; const step = {fine: 12, coarse: 44}[chosen.step] || 22; let s = step * z; while (s < step * .64) s *= 2;
+  const {x, y, z} = view; const step = 60 * (8 / 60) ** (chosen.step / 100); let s = step * z; while (s < step * .64) s *= 2;
   world.style.transform = `translate(${x}px,${y}px) scale(${z})`; world.style.setProperty('--k', 1 / clamp(z, .85, 3));
   canvas.style.backgroundSize = `${s}px ${s}px`; canvas.style.backgroundPosition = `${x}px ${y}px`;
   clearTimeout(viewT); const b = board; viewT = setTimeout(() => { b.view = {...view}; if (boards.includes(b)) persist(b); }, 500);
@@ -338,15 +338,19 @@ $('remove').onclick = remove;
 const dark = () => document.documentElement.dataset.theme === 'dark';
 const OS = matchMedia('(prefers-color-scheme:dark)'), kept = (k, or) => { try { return localStorage.getItem(k) || or; } catch { return or; } };
 /** Theme and background: remembered here, and set before the first paint by the script in index.html. */
-const chosen = {theme: kept('mudbard-theme', 'system'), grid: kept('mudbard-grid', 'dots'), step: kept('mudbard-step', 'medium')};
+const chosen = {theme: kept('mudbard-theme', 'system'), grid: kept('mudbard-grid', 'dots'), step: 50};
+{ const s = kept('mudbard-step', ''), n = {fine: 80, coarse: 15}[s] ?? parseFloat(s); if (n >= 0 && n <= 100) chosen.step = n; } // 0 is 60px apart, 100 is 8px
 function drawLook() {
   const at = document.documentElement.dataset, was = dark();
   if (chosen.theme === 'dark' || (chosen.theme === 'system' && OS.matches)) at.theme = 'dark'; else delete at.theme;
   at.grid = chosen.grid; $('steps').hidden = chosen.grid === 'none';
-  for (const [id, v] of [['themes', chosen.theme], ['grids', chosen.grid], ['steps', chosen.step]]) for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === v);
+  for (const [id, v] of [['themes', chosen.theme], ['grids', chosen.grid]]) for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === v);
   if (!board) return; drawView(); if (was !== dark()) render();
 }
-for (const [id, k] of [['themes', 'theme'], ['grids', 'grid'], ['steps', 'step']]) $(id).onclick = e => { const v = e.target.value; if (!v) return; chosen[k] = v; try { localStorage.setItem('mudbard-' + k, v); } catch {} drawLook(); };
+for (const [id, k] of [['themes', 'theme'], ['grids', 'grid']]) $(id).onclick = e => { const v = e.target.value; if (!v) return; chosen[k] = v; try { localStorage.setItem('mudbard-' + k, v); } catch {} drawLook(); };
+$('step').value = chosen.step;
+$('step').oninput = e => { chosen.step = +e.target.value; try { localStorage.setItem('mudbard-step', chosen.step); } catch {} drawView(); };
+$('step').onkeydown = e => { if (e.key === 'Escape') { drawer(''); $('view').focus(); } };
 OS.addEventListener('change', drawLook); drawLook();
 
 /* ---------- Focus view ---------- */

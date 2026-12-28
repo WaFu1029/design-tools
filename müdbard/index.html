@@ -76,7 +76,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
     <div class="pop" id="viewPop" hidden>
       <div class="pick" id="themes" role="group" aria-label="Theme"><p>Theme</p><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button><button type="button" value="system">System</button></div>
       <div class="pick" id="grids" role="group" aria-label="Background"><p>Background</p><button type="button" value="dots">Dots</button><button type="button" value="grid">Grid</button><button type="button" value="lines">Lines</button><button type="button" value="none">None</button></div>
-      <div class="pick" id="steps" role="group" aria-label="Resolution"><p>Resolution</p><button type="button" value="fine">Fine</button><button type="button" value="medium">Medium</button><button type="button" value="coarse">Coarse</button></div>
+      <div class="pick" id="steps"><p id="stepName">Resolution</p><input id="step" type="range" min="0" max="100" aria-labelledby="stepName"></div>
     </div>
     <div class="pop" id="addPop" hidden>
       <button id="addImage" type="button">Images from your device</button>

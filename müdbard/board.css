@@ -64,6 +64,12 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .pop .pick p{flex:0 0 100%;padding:4px 10px 2px;color:var(--soft);font-size:14px;line-height:18.2px}
 .pop .pick button{flex:1;padding:0;text-align:center}
 .pop .pick button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+/* The slider is made of tiles too. Right is finer. */
+.pop .pick input{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:32px;margin:0;padding:4px;background:var(--field);cursor:pointer;touch-action:none}
+.pop .pick input:focus-visible{outline:2px solid var(--ink)!important}
+.pick input::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:24px;border-radius:3px;background:var(--ink)}
+.pick input::-moz-range-thumb{width:32px;height:24px;border:0;border-radius:3px;background:var(--ink)}
+.pick input::-moz-range-track{background:none}
 #viewPop{gap:10px}
 .pop form{display:flex;gap:4px}
 .pop input{flex:1;min-width:0;height:32px;padding:0 10px;border:0;border-radius:3px;background:var(--field);color:inherit;font:inherit;outline:0!important}
