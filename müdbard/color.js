@@ -69,6 +69,8 @@ export function family(hex) {
 const PLAIN = ['White', 'Gray', 'Black'], 
   UNSURE = [[31, 34], [72, 80], [111, 119], [166, 174], [216, 224], [281, 289], [336, 344]]; // hues that could be called either name
 const WARM = ['Red', 'Orange', 'Yellow', 'Brown', 'Pink'], COOL = ['Teal', 'Blue', 'Green', 'Purple'];
+/** Every word `looks` can say. */
+export const WORDS = [...PLAIN, ...WARM, ...COOL, 'Beige', 'Colorful', 'Bright', 'Dark', 'Light', 'Black And White', 'High Contrast', 'Warm', 'Cool', 'Muted', 'Neutral'];
 /** Tags a picture's colors stand for. `sure` ones are plainly true and can be added without asking; `maybe` ones are only worth offering.
     A strong color counts for more than the gray, white or black around it, as it does to the eye. A picture always gets at least one sure tag. */
 export function looks(pal) {

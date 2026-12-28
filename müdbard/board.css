@@ -122,6 +122,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .near{display:flex;flex-wrap:wrap;gap:4px}
 .found{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .found p{flex:1;margin:0;padding:0 10px}
+.found .act{flex:0 0 100%;display:flex;gap:4px}.found .act button{flex:1;background:var(--press)}.found .act button:disabled{opacity:.5;cursor:default}
 .found .pick{flex:0 0 100%}.found .pick button{flex:1}
 .choices{display:grid;gap:4px;max-height:min(280px,40vh);overflow-y:auto;grid-template-columns:minmax(0,1fr)}
 .choices:empty{display:none}

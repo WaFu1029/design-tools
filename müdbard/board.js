@@ -267,7 +267,7 @@ async function addLink(link, at) {
   if (/^https?:\/\/([\w-]+\.)?pinimg\.com\//i.test(t)) { toast('Pinterest doesn’t let other sites copy its pictures. Right-click the picture there, choose Copy image, and paste that here.'); return false; }
   try {
     const got = db ? await (await import('./online/find.js')).grab(db, t) : {blob: await (await fetch(t)).blob(), page: t}, it = await keepImage(got.blob);
-    setTags(it, firstTags(it.pal)); it.from = got.page || t; reveal(add([it], at)); return true;
+    it.from = got.page || t; reveal(add([it], at)); return true;
   } catch { toast(db ? 'No image could be read from that link. Save the picture and drop it here.' : 'That site won’t share its picture with this page. Save it and drop the file here.'); return false; }
 }
 async function addText(text, at) {
@@ -678,7 +678,7 @@ function aim(mode, stay) {
 /** Two short rows of tags or groups to pick from: the likeliest ones, or the ones that match what is typed. */
 function fitting() {
   const {input, fits, mode, it, guess} = focus, q = input.value.trim().toLowerCase(), all = mode === 'tag' ? guess.tags : guess.groups.filter(g => g !== it.group);
-  const row = all.filter(n => n.toLowerCase().includes(q)).sort((a, b) => q ? b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q) : 0).slice(0, 12);
+  const row = all.filter(n => q ? n.toLowerCase().includes(q) : mode !== 'tag' || !guess.unlike.has(n.toLowerCase())).sort((a, b) => q ? b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q) : 0).slice(0, 12);
   const out = row.map(n => { const b = btn('', n, () => { input.value = ''; mode === 'tag' ? tagIt(n) : groupIt(n); }); b.title = mode === 'tag' ? `Add the tag ${n}` : `Move to ${n}`; return b; });
   if (mode === 'group' && it.group && !q) out.unshift(btn('', 'Take out of group', () => { step(() => { board.items = leave(board.items, new Set([it.id])); }); around(); }));
   fits.replaceChildren(...out); while (fits.childElementCount > 1 && fits.scrollHeight > fits.clientHeight) fits.lastChild.remove();

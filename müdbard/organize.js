@@ -54,11 +54,11 @@ export function organizer(page) {
     page.changed(); page.toast(n ? `“${name}” taken off ${things(n)}.` : `“${name}” deleted.`, n ? undoable : null);
   }
   const sameGroup = name => [...groupsOn(items()).keys()].find(g => low(g) === low(name)) || name;
-  function putIn(name, ids = page.sel) {
+  function putIn(name, ids = page.sel, more = '') {
     name = sameGroup(tidyGroup(name)); if (!name) return;
     const n = items().filter(i => ids.has(i.id) && !i.head && i.group !== name).length; if (!n) return;
     page.change(b => { b.items = join(b.items, new Set(ids), name, page.uid, page.spot); });
-    page.look(items().filter(i => i.group === name), true); page.toast(`${things(n)} in “${name}”.`, undoable);
+    page.look(items().filter(i => i.group === name), true); page.toast(`${things(n)} in “${name}”.${more}`, undoable);
   }
   function newGroup(name) {
     name = tidyGroup(name); if (!name) return;
@@ -144,12 +144,20 @@ export function organizer(page) {
     list.replaceChildren(...parts); list.scrollTop = top;
     if (at) { const b = [...list.querySelectorAll('[data-k]')].find(b => b.dataset.k === at); b?.focus({preventScroll: true}); if (at === 'edit') b?.setSelectionRange(caret, caret); }
     $('found').hidden = !active(); $('foundN').textContent = `${hits} of ${things(all.length)}`;
+    $('groupFound').hidden = !on.tags.size; $('groupFound').disabled = !hits;
     $('match').hidden = on.tags.size < 2; for (const b of $('match').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.value === 'any') === on.any);
   }
   find.oninput = () => draw();
   find.onkeydown = e => { if (e.key === 'Escape') { if (find.value) { find.value = ''; draw(); } else { toggle(false); $('organize').focus(); } } else if (e.key === 'Enter') { e.preventDefault(); if (find.value.trim()) list.querySelector('.pickable')?.click(); } };
   $('match').onclick = e => { if (e.target.value) { on.any = e.target.value === 'any'; again(); } };
   $('selectFound').onclick = () => { const s = items().filter(i => !i.head && passes(i)); page.sel.clear(); s.forEach(i => page.sel.add(i.id)); clear(); };
+  /** Makes a group of everything the tags let through, named after them. A thing is in one group at most, so those in another one move. */
+  $('groupFound').onclick = () => {
+    const s = items().filter(i => !i.head && passes(i)), names = [...on.tags].map(k => allTags().find(t => low(t.name) === k)?.name).filter(Boolean), to = sameGroup(tidyGroup(names.join(on.any ? ' or ' : ' + ')));
+    if (!s.length || !to) return; const moved = s.filter(i => i.group && i.group !== to).length;
+    if (s.every(i => i.group === to)) return page.toast(`“${to}” already has all of these.`);
+    on = blank(); putIn(to, new Set(s.map(i => i.id)), moved ? ` ${moved} came from other groups.` : ''); find.focus();
+  };
   const clear = () => { if (!active()) return false; on = blank(); again(); return true; };
   $('clearFound').onclick = () => { clear(); find.focus(); };
   function toggle(to = !open()) {

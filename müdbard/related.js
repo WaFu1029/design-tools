@@ -1,7 +1,7 @@
 // What the focus view shows around a thing: the person's own things that have something in common with it, and tags that
 // would likely fit. Everything comes from their boards. Nothing is looked up anywhere else.
 import {low, hasTag, tagsOn} from './groups.js';
-import {lab, rgb, looks} from './color.js';
+import {lab, rgb, looks, WORDS} from './color.js';
 
 const colors = i => i.type === 'color' ? [{hex: i.hex, w: 1}] : (i.pal || []).slice(0, 4);
 /** What an item's own colors say: {sure, maybe}. */
@@ -47,8 +47,10 @@ export function ideas(item, board, boards) {
   for (const t of tagsOn(all.map(o => o.i)).values()) if (t.n === 1) tags.get(low(t.name)).score *= .1; // a tag on one thing is usually its own name
   for (const i of board.items) if (i.head && !groups.has(i.group)) groups.set(i.group, 0);
   const look = looksOf(item), seen = [...look.sure, ...look.maybe].filter(t => !hasTag(item, t)).map(t => tags.get(low(t))?.name || t);
+  // Another thing's color says nothing about this one, so those words are found by typing them but never offered.
+  const unlike = new Set(colors(item).length ? WORDS.filter(w => !seen.some(t => low(t) === low(w))).map(low) : []);
   return {
-    tags: [...seen, ...[...tags.values()].filter(t => !hasTag(item, t.name) && !seen.includes(t.name)).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).map(t => t.name)],
+    unlike, tags: [...seen, ...[...tags.values()].filter(t => !hasTag(item, t.name) && !seen.includes(t.name)).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).map(t => t.name)],
     groups: [...groups].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(g => g[0]),
   };
 }
