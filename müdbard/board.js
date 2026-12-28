@@ -612,10 +612,42 @@ function show(b) {
 }
 function listBoards() {
   $('boardName').textContent = boards.length > 1 ? board?.name || '' : '';
+  if (!rowEdit) drawBoards();
+}
+const things = b => b.items.length === 1 ? '1 thing' : `${b.items.length} things`;
+/** The rows in My boards. One at a time can turn into a name field or a question; the list holds still while it does. */
+let rowEdit = null;
+function drawBoards(back) {
+  const icon = (label, path, run) => { const x = btn('icon', '', run); x.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`; x.title = label; return x; };
+  const end = to => { rowEdit = null; drawBoards(to); };
   $('boardList').replaceChildren(...boards.map(b => {
-    const li = el('li'), x = btn('', b.name, () => { $('mine').close(); if (b !== board) show(b); }), n = b.items.length;
-    x.setAttribute('aria-current', b === board); x.append(el('span', '', n === 1 ? '1 thing' : `${n} things`)); li.append(x); return li;
+    const li = el('li'); li.dataset.id = b.id;
+    if (rowEdit?.id === b.id && rowEdit.kind === 'name') {
+      const f = el('form'), x = el('input'), ok = btn('main', 'Save'); ok.type = 'submit';
+      x.value = b.name; x.maxLength = 80; x.autocomplete = 'off'; x.setAttribute('aria-label', `New name for ${b.name}`);
+      f.onsubmit = e => { e.preventDefault(); renameBoard(b, x.value); end(b.id); };
+      f.append(x, ok, btn('quiet', 'Cancel', () => end(b.id))); li.append(f);
+    } else if (rowEdit?.id === b.id) {
+      li.className = 'ask-delete';
+      li.append(el('p', '', `Delete “${b.name}”${b.items.length ? ` and the ${things(b)} on it` : ''}? This can’t be undone.`), btn('main', 'Delete', () => { rowEdit = null; deleteBoard(b); }), btn('quiet', 'Cancel', () => end(b.id)));
+    } else {
+      const x = btn('open', '', () => { $('mine').close(); if (b !== board) show(b); });
+      x.setAttribute('aria-current', b === board); x.append(el('b', '', b.name), el('span', '', things(b)));
+      const edit = (kind, label, path) => { const e = icon(label, path, () => { rowEdit = {id: b.id, kind}; drawBoards(); }); e.setAttribute('aria-label', `${label} ${b.name}`); return e; };
+      li.append(x, edit('name', 'Rename', 'M3.5 16.500l.8-3.600L13.200 4a1.500 1.500 0 0 1 2.100 0l.7.7a1.500 1.500 0 0 1 0 2.100L7.100 15.700zM11.700 5.500l2.800 2.800'), edit('delete', 'Delete', 'M3.500 5.500h13M8 5.500V3.500h4v2M5 5.500l.7 11h8.600l.7-11M8.500 8.500v5M11.500 8.500v5'));
+    }
+    return li;
   }));
+  const li = [...$('boardList').children].find(x => x.dataset.id === (rowEdit?.id || back)), x = rowEdit?.kind === 'name' ? li?.querySelector('input') : rowEdit ? li?.querySelector('.quiet') : li?.querySelector('.open');
+  if (rowEdit || back) { li?.scrollIntoView({block: 'nearest'}); x?.focus(); x?.select?.(); }
+}
+function renameBoard(b, name) {
+  name = name.trim(); if (!name || name === b.name || !boards.includes(b)) return;
+  b.name = name; delete b.sample; b.at = Date.now(); byName(); listBoards(); persist(b); cloud?.push();
+}
+async function deleteBoard(b) {
+  if (!boards.includes(b)) return drawBoards();
+  await cloud?.remove(b.id); await forget(b.id); drawBoards(board.id);
 }
 const byName = () => boards.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
 function newBoard(name, items = [], extra) { const b = {id: uid(), name, items, at: Date.now(), ...extra}; boards.push(b); byName(); show(b); save(); return b; }
@@ -698,8 +730,10 @@ $('google').disabled = preview; $('here').hidden = !preview;
 function openDialog(title = user ? 'Settings' : 'Sign in') { $('dlgTitle').textContent = title; if (!$('dlg').open) $('dlg').showModal(); }
 $('connect').onclick = () => openDialog(user ? 'Connect Claude' : 'Sign in');
 $('settings').onclick = () => openDialog();
-$('myBoards').onclick = () => { listBoards(); $('newName').value = ''; $('mine').showModal(); };
+$('myBoards').onclick = () => { rowEdit = null; listBoards(); $('newName').value = ''; $('toggle').click(); $('mine').showModal(); };
 $('mine').onclick = e => { if (e.target === $('mine') || e.target.closest('.x')) $('mine').close(); };
+$('mine').onclose = () => { rowEdit = null; };
+$('mine').addEventListener('keydown', e => { if (e.key === 'Escape' && rowEdit) { e.preventDefault(); const {id} = rowEdit; rowEdit = null; drawBoards(id); } });
 $('keep').onclick = () => { $('mine').close(); openDialog(); };
 $('newForm').onsubmit = e => {
   e.preventDefault(); let n = 1; while (boards.some(b => b.name === `Board ${n}`)) n++;

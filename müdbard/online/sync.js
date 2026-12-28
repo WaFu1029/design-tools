@@ -146,7 +146,10 @@ export function sync(db, user, page) {
     async replace(src, blob) {
       for (const [name, b] of [[src, blob], [src + '.t', await preview(blob)]]) await files.upload(`${user}/${name}`, b, {contentType: b.type, upsert: true, cacheControl: '31536000'});
     },
-    async remove(id) { const b = bases.get(id); if (b) { b.deleted = true; await keep(b); this.push(); } },
+    async remove(id) {
+      const mark = async () => { const b = bases.get(id); if (b) { b.deleted = true; await keep(b); this.push(); } return b; };
+      if (!await mark()) queue(mark); // a new board may be on its way online right now
+    },
     async restore(id) { const b = bases.get(id); if (b) { b.deleted = false; await keep(b); } this.push(); },
     async flush() { clearTimeout(pushT); if (dirty) await queue(pushAll); await line; return !dirty; },
     async stop() { off = true; clearTimeout(pushT); removeEventListener('online', wake); document.removeEventListener('visibilitychange', wake); if (channel) await db.removeChannel(channel); },
