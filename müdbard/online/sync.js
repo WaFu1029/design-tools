@@ -175,6 +175,8 @@ export function sync(db, user, page) {
       const {data} = await files.download(`${user}/${src}`); if (!data) return null;
       sent.add(src); const f = {id: src, blob: data, at: Date.now()}; await store.put('blobs', f); return f;
     },
+    /** The small version of a file, for a preview. Nothing is kept. */
+    async thumb(src) { return (await files.download(`${user}/${src}.t`)).data; },
     /** Swaps a file for a lighter one, with its preview. */
     async replace(src, blob) {
       for (const [name, b] of [[src, blob], [src + '.t', await preview(blob)]]) await files.upload(`${user}/${name}`, b, {contentType: b.type, upsert: true, cacheControl: '31536000'});

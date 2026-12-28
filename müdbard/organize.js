@@ -1,8 +1,8 @@
 // The organizer: a panel that lists a board's groups and tags, filters by them and manages them, and the two menus
 // that tag or group whatever is selected.
 import {MAX, low, tidyGroup, hasTag, tagsOn, groupsOn, swapTag, join, leave, renameGroup, ungroup, tidy} from './groups.js';
-import {looksOf} from './related.js';
 import {judge, asked, request} from './everywhere.js';
+import {looksOf, shownTags, autoGroups, showing} from './auto.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -25,13 +25,16 @@ const made = {
  */
 export function organizer(page) {
   const panel = $('panel'), find = $('findTag'), list = $('lists');
-  const blank = () => ({tags: new Set(), none: false, group: null, any: false}); // group: null is any, '' is things in no group
-  let on = blank(), edit = null, drawn = '', ask = ''; // ask: the tag an AI app is needed for
+  const blank = () => ({tags: new Set(), none: false, group: null, auto: null, any: false}); // group: null is any, '' is things in no group. auto: an automatic group's name
+  let on = blank(), edit = null, drawn = '', autos = [], ask = ''; // ask: the tag an AI app is needed for
   const items = () => page.board().items, open = () => !panel.hidden;
-  const active = () => on.tags.size > 0 || on.none || on.group !== null;
+  const active = () => on.tags.size > 0 || on.none || on.group !== null || on.auto !== null;
+  /** Works out the automatic groups again, and lets go of one that is gone. */
+  const sort = () => { autos = showing.groups ? autoGroups(items()) : []; if (on.auto !== null && !autos.some(g => g.name === on.auto)) on.auto = null; };
   /** Whether the filter lets an item through. A heading shows with any of its things. */
-  const passes = i => (on.group === null || (i.group || '') === on.group) && (!on.none || !i.tags?.length) && (!on.tags.size || [...on.tags][on.any ? 'some' : 'every'](t => hasTag(i, t)));
+  const passes = i => (on.group === null || (i.group || '') === on.group) && (on.auto === null || autos.find(g => g.name === on.auto)?.ids.has(i.id)) && (!on.none || !shownTags(i).length) && (!on.tags.size || [...on.tags][on.any ? 'some' : 'every'](t => hasTag(i, t)));
   function shown() {
+    if (on.auto !== null) sort();
     if (!active()) return null;
     const ids = new Set(), groups = new Set();
     for (const i of items()) if (!i.head && passes(i)) { ids.add(i.id); if (i.group) groups.add(i.group); }
@@ -109,7 +112,8 @@ export function organizer(page) {
     else { on.none = false; on.tags.has(k) ? on.tags.delete(k) : on.tags.add(k); }
     again(); peek();
   }
-  function pickGroup(name) { on.group = on.group === name ? null : name; again(); peek(); }
+  function pickGroup(name) { on.group = on.group === name ? null : name; on.auto = null; again(); peek(); }
+  function pickAuto(name) { on.auto = on.auto === name ? null : name; on.group = null; again(); peek(); }
   /** Moves the view only when none of what the filter found can be seen. */
   function peek() { const s = shown(); if (s?.size) page.look(items().filter(i => s.has(i.id))); }
 
@@ -143,14 +147,14 @@ export function organizer(page) {
   }
   function draw(force) {
     if (!open()) return;
-    const tags = allTags(), groups = [...groupsOn(items()).values()].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+    sort(); const tags = allTags(), groups = [...groupsOn(items()).values()].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
     // What was filtered by can be gone after an undo or a change made elsewhere.
     for (const t of [...on.tags]) if (!tags.some(x => x.n && low(x.name) === t)) on.tags.delete(t);
     if (on.group && !groups.some(g => g.name === on.group)) on.group = null;
     if (edit && !(edit.kind === 'tag' ? tags : groups).some(x => x.name === edit.name)) edit = null;
-    const all = items().filter(i => !i.head), bare = all.filter(i => !i.tags?.length).length, loose = all.filter(i => !i.group).length, hits = count(), q = low(find.value.trim());
+    const all = items().filter(i => !i.head), bare = all.filter(i => !shownTags(i).length).length, loose = all.filter(i => !i.group).length, hits = count(), q = low(find.value.trim());
     if (on.none && !bare) on.none = false; if (on.group === '' && !loose) on.group = null;
-    const key = JSON.stringify([tags.map(t => [t.name, t.n, t.on?.id]), groups.map(g => [g.name, g.n]), bare, loose, all.length, hits, [...on.tags], on.none, on.group, on.any, edit?.kind, edit?.name, q, page.sel.size, ask, ask && page.signedIn()]);
+    const key = JSON.stringify([tags.map(t => [t.name, t.n, t.on?.id]), groups.map(g => [g.name, g.n]), autos.map(g => [g.name, g.ids.size]), on.auto, bare, loose, all.length, hits, [...on.tags], on.none, on.group, on.any, edit?.kind, edit?.name, q, page.sel.size, ask, ask && page.signedIn()]);
     if (key === drawn && !force) return; drawn = key;
     const at = list.contains(document.activeElement) ? document.activeElement.dataset.k : null, caret = at === 'edit' ? document.activeElement.selectionStart : 0, top = list.scrollTop, parts = [];
     const match = x => !q || low(x.name).includes(q), section = (title, rows) => { const s = el('section'), u = el('ul'); u.append(...rows); s.append(el('h2', '', title), u); parts.push(s); };
@@ -167,22 +171,24 @@ export function organizer(page) {
     const gs = groups.filter(match).map(g => edit?.kind === 'group' && edit.name === g.name ? editor('group', g.name, groups.map(x => x.name).filter(x => x !== g.name)) : row('group', g.name, g.n, on.group === g.name, () => pickGroup(g.name)));
     if (loose && groups.length && !q) gs.push(row('loose', 'Not in a group', loose, on.group === '', () => pickGroup(''), true));
     if (gs.length) section('Groups', gs); else if (!q) { section('Groups', []); parts.at(-1).append(el('p', '', 'Select a few things, then choose Group.')); }
+    const as = autos.filter(match).map(g => row('auto', g.name, g.ids.size, on.auto === g.name, () => pickAuto(g.name), true));
+    if (as.length) section('Auto', as);
     const ts = tags.filter(match).map(t => edit?.kind === 'tag' && edit.name === t.name ? editor('tag', t.name, tags.map(x => x.name).filter(x => x !== t.name)) : row('tag', t.name, t.n || (t.on ? `on ${t.on.name}` : 'unused'), on.tags.has(low(t.name)), () => pickTag(t)));
     if (bare && !q) ts.push(row('bare', 'No tags', bare, on.none, () => { on.none = !on.none; on.tags.clear(); again(); peek(); }, true));
     if (ts.length) section('Tags', ts);
     list.replaceChildren(...parts); list.scrollTop = top;
     if (at) { const b = [...list.querySelectorAll('[data-k]')].find(b => b.dataset.k === at); b?.focus({preventScroll: true}); if (at === 'edit') b?.setSelectionRange(caret, caret); }
     $('found').hidden = !active(); $('foundN').textContent = `${hits} of ${things(all.length)}`;
-    $('groupFound').hidden = !on.tags.size; $('groupFound').disabled = !hits;
+    $('groupFound').hidden = !on.tags.size && on.auto === null; $('groupFound').disabled = !hits;
     $('match').hidden = on.tags.size < 2; for (const b of $('match').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.value === 'any') === on.any);
   }
   find.oninput = () => { ask = ''; draw(); };
   find.onkeydown = e => { if (e.key === 'Escape') { if (find.value) { find.value = ''; draw(); } else { toggle(false); $('organize').focus(); } } else if (e.key === 'Enter') { e.preventDefault(); if (find.value.trim()) list.querySelector('.pickable')?.click(); } };
   $('match').onclick = e => { if (e.target.value) { on.any = e.target.value === 'any'; again(); } };
   $('selectFound').onclick = () => { const s = items().filter(i => !i.head && passes(i)); page.sel.clear(); s.forEach(i => page.sel.add(i.id)); clear(); };
-  /** Makes a group of everything the tags let through, named after them. A thing is in one group at most, so those in another one move. */
+  /** Makes a group of everything the tags or an automatic group let through, named after them. A thing is in one group at most, so those in another one move. */
   $('groupFound').onclick = () => {
-    const s = items().filter(i => !i.head && passes(i)), names = [...on.tags].map(k => allTags().find(t => low(t.name) === k)?.name).filter(Boolean), to = sameGroup(tidyGroup(names.join(on.any ? ' or ' : ' + ')));
+    const s = items().filter(i => !i.head && passes(i)), names = [...on.tags].map(k => allTags().find(t => low(t.name) === k)?.name).filter(Boolean), word = names.join(on.any ? ' or ' : ' + '), to = sameGroup(tidyGroup([on.auto, word].filter(Boolean).join(' + ')));
     if (!s.length || !to) return; const moved = s.filter(i => i.group && i.group !== to).length;
     if (s.every(i => i.group === to)) return page.toast(`“${to}” already has all of these.`);
     on = blank(); putIn(to, new Set(s.map(i => i.id)), moved ? ` ${moved} came from other groups.` : ''); find.focus();
@@ -210,7 +216,7 @@ export function organizer(page) {
       make: v => page.cleanTags([v])[0], word: 'New tag',
       run(name) {
         const s = chosen(), off = this.state(name) === 'true', fresh = !allTags().some(t => low(t.name) === low(name)); let full = 0;
-        page.change(() => { for (const i of s) if (off) page.setTags(i, swapTag(i.tags, name)); else if (!hasTag(i, name)) { if ((i.tags?.length || 0) >= MAX) full++; else page.setTags(i, [...i.tags || [], name]); } });
+        page.change(() => { for (const i of s) if (off) page.setTags(i, swapTag(shownTags(i), name)); else if (!hasTag(i, name)) { if (shownTags(i).length >= MAX) full++; else page.setTags(i, [...shownTags(i), name]); } });
         if (fresh) made.add(name); if (full) page.toast(`${things(full)} already had ${MAX} tags, the most a thing can have.`);
       },
     },

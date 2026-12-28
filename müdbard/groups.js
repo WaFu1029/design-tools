@@ -1,19 +1,21 @@
 // Tags and groups, as plain functions over a board's items. The connector (supabase/functions/mcp) reads and writes the
 // same two fields: `tags`, up to MAX on each thing, and `group`, the one group a thing is in. A group's heading is an item
 // of its own, with `head` set, so a group can also stand empty.
+import {shownTags} from './auto.js';
+
 export const GAP = 10, LABEL = 24, MAX = 20;
 const HEAD = {type: 'type', head: true, hex: '#141414', font: 'BDO Grotesk', size: 40, h: 52};
 const headWide = name => Math.max(280, Math.ceil(name.length * HEAD.size * .62));
 
 export const low = s => s.toLowerCase();
 export const tidyGroup = s => s.replace(/\s+/g, ' ').trim().slice(0, 60).trim();
-export const hasTag = (i, tag) => !!i.tags?.some(t => low(t) === low(tag));
+export const hasTag = (i, tag) => shownTags(i).some(t => low(t) === low(tag));
 export const heading = (id, name) => ({id, ...HEAD, group: name, text: name, w: headWide(name), x: 0, y: 0});
 
-/** Every tag on these items, with how many have it: Map of lowercase name to {name, n}. */
+/** Every tag that shows on these items, with how many have it: Map of lowercase name to {name, n}. */
 export function tagsOn(items) {
   const m = new Map();
-  for (const i of items) for (const t of i.tags || []) { const k = low(t), e = m.get(k); if (e) e.n++; else m.set(k, {name: t, n: 1}); }
+  for (const i of items) for (const t of shownTags(i)) { const k = low(t), e = m.get(k); if (e) e.n++; else m.set(k, {name: t, n: 1}); }
   return m;
 }
 /** Every group on these items: Map of name to {name, n, head}. The heading isn't counted. */

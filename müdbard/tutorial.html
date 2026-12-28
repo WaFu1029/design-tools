@@ -5,11 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tutorial · Müdbard</title>
 <meta name="description" content="How to use Müdbard, step by step: collect things, tag them, group them, and sort them with your AI app.">
-<script>
-// The theme picked on the board, set before anything draws.
-{ let t; try { t = localStorage.getItem('mudbard-theme'); } catch {}
-if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches)) document.documentElement.dataset.theme = 'dark'; }
-</script>
+<script src="theme.js"></script>
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -37,7 +33,7 @@ if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').
 <div class="say">
   <h2><a href="#quickstart">Quickstart</a></h2>
   <p>Müdbard is a board you fill with things you like, then sort until they make sense together. You don’t need an account. Open it and a sample board is waiting, ready to mess with.</p>
-  <ol class="steps"><li><b>Start a board.</b> Press + at the top, choose My boards, type a name and press Create.</li><li><b>Put things on it.</b> Drag pictures in from your computer, or copy one anywhere and paste it.</li><li><b>Tag them.</b> Click a picture and type a word that describes it, like Friendly or Loud.</li><li><b>Group them.</b> Hold Shift and click a few things, then choose Group and give it a name.</li><li><b>Keep them.</b> Sign in with Google, and your boards are on every device you use.</li></ol>
+  <ol class="steps"><li><b>Start a board.</b> Press + at the top, choose My boards, then New board, and give it a name.</li><li><b>Put things on it.</b> Drag pictures in from your computer, or copy one anywhere and paste it.</li><li><b>Tag them.</b> Click a picture and type a word that describes it, like Friendly or Loud.</li><li><b>Group them.</b> Hold Shift and click a few things, then choose Group and give it a name.</li><li><b>Keep them.</b> Sign in with Google, and your boards are on every device you use.</li></ol>
   <p class="tip">Nothing here is easy to break. <kbd>⌘</kbd> <kbd>Z</kbd> takes back almost anything, up to 100 steps.</p>
 </div>
 <div class="show">
@@ -132,7 +128,7 @@ if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').
   <h2><a href="#snap">Line things up</a></h2>
   <p>Things snap into place as you drag. Blue lines show edges and centers that match, and blue strips show an even gap to the neighbor.</p>
   <table class=""><thead><tr><th scope="col">To</th><th scope="col">Do this</th></tr></thead><tbody>
-    <tr><th scope="row">Place freely</th><td>Hold <kbd>⌘</kbd> while dragging.</td></tr>
+    <tr><th scope="row">Place freely</th><td>Hold <kbd>⌘</kbd> while dragging, or turn snapping off in <a href="./#settings">Settings</a>.</td></tr>
     <tr><th scope="row">Nudge a little</th><td>Select it, then press an arrow key. Add <kbd>Shift</kbd> for bigger steps.</td></tr>
     <tr><th scope="row">Resize</th><td>Drag the small square in its corner. Pictures keep their shape.</td></tr>
   </tbody></table>
@@ -155,7 +151,7 @@ if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').
     <tr><th scope="row">Pick one by one</th><td>Hold <kbd>Shift</kbd> and click each one. Click again to drop it.</td></tr>
     <tr><th scope="row">Pick an area</th><td>Use the lasso. Hold <kbd>Shift</kbd> to add to what you have.</td></tr>
     <tr><th scope="row">Pick everything</th><td><kbd>⌘</kbd> <kbd>A</kbd></td></tr>
-    <tr><th scope="row">Pick a whole group</th><td>Click its name.</td></tr>
+    <tr><th scope="row">Pick a whole group</th><td>Click its picture. The solid card is the one you came from.</td></tr>
     <tr><th scope="row">Let go</th><td><kbd>Esc</kbd>, or click an empty spot.</td></tr>
   </tbody></table>
 </div>
@@ -171,7 +167,7 @@ if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').
   <h2><a href="#tags">Tags</a></h2>
   <p class="where"><b>Tag</b><span>with something selected</span><kbd>T</kbd></p>
   <p>A tag is a word about a thing: what it is, how it looks, how it feels. Tags show in brackets above each thing, and the same tag works on all your boards.</p>
-  <p>New pictures get tags for their colors right away. The rest is up to you.</p>
+  <p>New pictures get tags for their colors right away. The rest is up to you. You can hide these automatic tags in <a href="./#settings">Settings</a>.</p>
   <table class=""><thead><tr><th scope="col">Detail</th><th scope="col">How it works</th></tr></thead><tbody>
     <tr><th scope="row">Add</th><td>Select things, press <kbd>T</kbd>, then type a tag or pick one. It goes on everything selected.</td></tr>
     <tr><th scope="row">Take off</th><td>Pick a tag that’s already on. In the open view, click the × beside it.</td></tr>
@@ -226,6 +222,7 @@ if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').
     <tr><th scope="row">…</th><td>Renames a tag or deletes it, on every board. Give it another tag’s name to merge the two.</td></tr>
     <tr><th scope="row">Add to everything it fits</th><td>Type a color, like Pink or Navy, and choose this. Everything that color on all your boards gets the tag, and so do new things later. For other words, like Spiral, it gives you a request to paste into your AI app.</td></tr>
     <tr><th scope="row">Find more</th><td>Under … beside a tag. Does the same for a tag you already have. Stop adding, next to it, leaves new things alone.</td></tr>
+    <tr><th scope="row">Auto</th><td>Things in no group, sorted by the tags they share. Click one, then Make a group to keep it. You can hide these in <a href="./#settings">Settings</a>.</td></tr>
     <tr><th scope="row">Find field</th><td>Type to shorten the list, or to make a new tag or group.</td></tr>
   </tbody></table>
 </div>
@@ -286,17 +283,17 @@ if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').
 <div class="say">
   <h2><a href="#boards">Boards</a></h2>
   <p class="where"><b>+, then My boards</b><span>at the top of the page</span></p>
-  <p>Make a board for each project, or one big one. Tags are shared between them, so things on one board can turn up beside things on another.</p>
+  <p>Make a board for each project, or one big one. Tags are shared between them, so things on one board can turn up beside things on another. My boards shows a small picture of each. Pins and Figma frames are plain tiles in it.</p>
   <table class=""><thead><tr><th scope="col">To</th><th scope="col">Do this</th></tr></thead><tbody>
-    <tr><th scope="row">Start one</th><td>Type a name and press Create.</td></tr>
-    <tr><th scope="row">Switch</th><td>Click its name.</td></tr>
+    <tr><th scope="row">Start one</th><td>Click New board, type a name and press Create.</td></tr>
+    <tr><th scope="row">Switch</th><td>Click its picture. The solid card is the one you came from.</td></tr>
     <tr><th scope="row">Rename</th><td>Click the pencil.</td></tr>
     <tr><th scope="row">Delete</th><td>Click the bin, then confirm. This can’t be undone.</td></tr>
   </tbody></table>
 </div>
 <div class="show">
   <figure class="tile shot">
-    <button class="big" type="button" aria-label="Enlarge: My boards, listing three boards"><img class="on-light" src="tutorial/boards-light.webp" width="560" height="431" alt="My boards, listing three boards" loading="lazy"><img class="on-dark" src="tutorial/boards-dark.webp" width="560" height="431" alt="My boards, listing three boards" loading="lazy"></button>
+    <button class="big" type="button" aria-label="Enlarge: My boards, with a small picture of each board"><img class="on-light" src="tutorial/boards-light.webp" width="1120" height="720" alt="My boards, with a small picture of each board" loading="lazy"><img class="on-dark" src="tutorial/boards-dark.webp" width="1120" height="720" alt="My boards, with a small picture of each board" loading="lazy"></button>
     <figcaption>My boards.</figcaption>
   </figure>
   <figure class="tile shot">
@@ -309,8 +306,8 @@ if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').
 <div class="say">
   <h2><a href="#look">Look</a></h2>
   <p class="where"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 6.5h8M15.5 6.5H17M3 13.5h1.5M9 13.5h8"/><circle cx="13.2" cy="6.5" r="2.2"/><circle cx="6.8" cy="13.5" r="2.2"/></svg></span><b>View</b><span>opens the settings</span></p>
-  <p>Choose light, dark, or System to follow your device. Behind the board you can have dots, a grid, lines or nothing, and the slider sets how close together they are.</p>
-  <p>Full screen, or <kbd>F</kbd>, hides the browser around your board. This tutorial follows the theme you pick here.</p>
+  <p>Choose light, dark or Custom. Custom opens a color picker, and the whole page takes on the color you pick, with text that stays readable on it. Until you choose, Müdbard follows your device. Behind the board you can have dots, a grid, lines or nothing, and the slider sets how close together they are.</p>
+  <p>Full screen, or <kbd>F</kbd>, hides the browser around your board. Theme and background are in <a href="./#settings">Settings</a> too. This tutorial follows the theme you pick.</p>
 </div>
 <div class="show">
   <figure class="tile shot">
@@ -343,7 +340,7 @@ if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').
 </div>
 <div class="show">
   <figure class="tile shot">
-    <button class="big" type="button" aria-label="Enlarge: The Connect AI window, with the address to copy and a row of AI apps"><img class="on-light" src="tutorial/connect-light.webp" width="680" height="743" alt="The Connect AI window, with the address to copy and a row of AI apps" loading="lazy"><img class="on-dark" src="tutorial/connect-dark.webp" width="680" height="743" alt="The Connect AI window, with the address to copy and a row of AI apps" loading="lazy"></button>
+    <button class="big" type="button" aria-label="Enlarge: The Connect AI window, with the address to copy and a row of AI apps"><img class="on-light" src="tutorial/connect-light.webp" width="680" height="611" alt="The Connect AI window, with the address to copy and a row of AI apps" loading="lazy"><img class="on-dark" src="tutorial/connect-dark.webp" width="680" height="611" alt="The Connect AI window, with the address to copy and a row of AI apps" loading="lazy"></button>
     <figcaption>Steps 1 to 3. The address is the same for everyone. What an app can see depends on who signs in.</figcaption>
   </figure>
   <figure class="tile shot">

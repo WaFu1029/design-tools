@@ -14,11 +14,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A Müdbard board of tagged images">
 <meta name="twitter:card" content="summary_large_image">
+<script src="theme.js"></script>
 <script>
-// Set before anything draws, so the page never flashes the wrong colors.
-{ const get = k => { try { return localStorage.getItem(k); } catch {} }, t = get('mudbard-theme'), at = document.documentElement.dataset;
-if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches)) at.theme = 'dark';
-at.grid = get('mudbard-grid') || 'dots'; }
+// Set before anything draws, like the theme.
+{ let g; try { g = localStorage.getItem('mudbard-grid'); } catch {} document.documentElement.dataset.grid = g || 'dots'; }
 </script>
 <link rel="icon" href="favicon.ico" sizes="32x32">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -29,6 +28,8 @@ at.grid = get('mudbard-grid') || 'dots'; }
 <link rel="stylesheet" href="nav.css">
 <link rel="stylesheet" href="board.css">
 <link rel="stylesheet" href="picker.css">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="boards.css">
 </head>
 <body>
 <nav class="nav" id="nav" aria-label="Müdbard">
@@ -51,7 +52,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
         <h2>Organize</h2>
         <ul><li>Tags</li><li>Groups</li><li>Filters</li><li>Suggested tags</li><li>Similar colors</li><li>Configurations</li><li>Across all boards</li></ul>
       </section>
-      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><a id="tutorial" href="tutorial.html">Tutorial</a><button id="myBoards" type="button">My boards</button><button id="settings" type="button">Sign in</button></p>
+      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><a id="tutorial" href="tutorial.html">Tutorial</a><button id="myBoards" type="button">My boards</button><button id="settings" type="button">Settings</button></p>
     </div>
   </div>
 </nav>
@@ -94,9 +95,9 @@ at.grid = get('mudbard-grid') || 'dots'; }
       <form id="configForm"><input id="configName" maxlength="60" autocomplete="off" aria-label="Name for a new configuration"><button type="submit">Save</button></form>
     </div>
     <div class="pop" id="viewPop" hidden>
-      <div class="pick" id="themes" role="group" aria-label="Theme"><p>Theme</p><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button><button type="button" value="system">System</button></div>
-      <div class="pick" id="grids" role="group" aria-label="Background"><p>Background</p><button type="button" value="dots">Dots</button><button type="button" value="grid">Grid</button><button type="button" value="lines">Lines</button><button type="button" value="none">None</button></div>
-      <div class="pick" id="steps"><p id="stepName">Resolution</p><input id="step" type="range" min="0" max="100" aria-labelledby="stepName"></div>
+      <div class="pick" id="themes" data-look="theme" role="group" aria-label="Theme"><p>Theme</p><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button><button type="button" value="custom" aria-expanded="false">Custom</button></div>
+      <div class="pick" id="grids" data-look="grid" role="group" aria-label="Background"><p>Background</p><button type="button" value="dots">Dots</button><button type="button" value="grid">Grid</button><button type="button" value="lines">Lines</button><button type="button" value="none">None</button></div>
+      <div class="pick" id="steps"><p id="stepName">Resolution</p><input id="step" data-look="step" type="range" min="0" max="100" aria-labelledby="stepName"></div>
       <div class="pick" id="full" role="group" aria-label="Full screen"><p>Full screen</p><button type="button" value="off" title="F">Off</button><button type="button" value="on" title="F">On</button></div>
     </div>
     <div class="pop" id="addPop" hidden>
@@ -111,6 +112,35 @@ at.grid = get('mudbard-grid') || 'dots'; }
   </div>
 </main>
 <div class="focus" id="focus" role="dialog" aria-modal="true" aria-label="One thing, up close" tabindex="-1" hidden></div>
+<div class="pages" id="pages" hidden>
+  <header class="side">
+    <div class="bar"><a class="mark" href="./" data-page="" aria-label="Back to the board"><svg width="22" viewBox="0 0 162 62" fill="currentColor" aria-hidden="true"><circle cx="31" cy="31" r="31"/><circle cx="131" cy="31" r="31"/><path d="M31 24.5h100v13H31z"/></svg></a><a class="back" href="./" data-page="">Back to the board</a></div>
+    <nav aria-label="Pages"><ul><li><a href="#boards" data-page="boards">My boards</a></li><li><a href="#settings" data-page="settings">Settings</a></li><li><a href="tutorial.html">Tutorial</a></li></ul></nav>
+  </header>
+  <section class="leaf" id="boardsPage" aria-labelledby="boardsTitle" hidden>
+    <h1 id="boardsTitle" tabindex="-1">My boards</h1>
+    <button class="plain" id="keep" type="button">Sign in to keep your boards online</button>
+    <ul class="boards" id="boardList"></ul>
+  </section>
+  <section class="leaf" id="settingsPage" aria-labelledby="settingsTitle" hidden>
+    <h1 id="settingsTitle" tabindex="-1">Settings</h1>
+    <p class="lead">Changes apply right away, to every board. They’re remembered in this browser.</p>
+    <div class="set"><h2>Organizing</h2><div class="rows">
+      <div><div><h3>Automatic tags</h3><p>Tags new pictures and swatches by their colors.</p></div><div class="pick" data-switch="autotags" role="group" aria-label="Automatic tags"><button type="button" value="off">Off</button><button type="button" value="on">On</button></div></div>
+      <div><div><h3>Automatic groups</h3><p>Sorts things that aren’t in a group by the tags they share. You’ll find them in the organizer, and nothing on the board moves.</p></div><div class="pick" data-switch="autogroups" role="group" aria-label="Automatic groups"><button type="button" value="off">Off</button><button type="button" value="on">On</button></div></div>
+      <div><div><h3>Snapping</h3><p>Lines things up as you drag and resize them.</p></div><div class="pick" data-switch="snap" role="group" aria-label="Snapping"><button type="button" value="off">Off</button><button type="button" value="on">On</button></div></div>
+    </div><p>Turning automatic tags or groups off only hides them. Müdbard keeps them up to date, so they’re ready if you turn them on again. Your own tags and groups always show.</p></div>
+    <div class="set"><h2>Look</h2><div class="rows">
+      <div><h3>Theme</h3><div class="pick" data-look="theme" role="group" aria-label="Theme"><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button><button type="button" value="custom" aria-expanded="false">Custom</button></div></div>
+      <div><h3>Background</h3><div class="pick" data-look="grid" role="group" aria-label="Background"><button type="button" value="dots">Dots</button><button type="button" value="grid">Grid</button><button type="button" value="lines">Lines</button><button type="button" value="none">None</button></div></div>
+      <div id="stepRow"><div><h3 id="spaceName">Resolution</h3><p>How close together the background’s pattern is.</p></div><input data-look="step" type="range" min="0" max="100" aria-labelledby="spaceName"></div>
+    </div></div>
+    <div class="set"><h2>Account</h2><div class="rows">
+      <div><div><h3 id="whoTitle"></h3><p id="who"></p></div><button class="act" id="signOut" type="button" hidden>Sign out</button><button class="act" id="signIn" type="button">Sign in</button></div>
+      <div><div><h3>AI app</h3><p>Let Claude, ChatGPT or another app sort your boards with you.</p></div><button class="act" id="connectApp" type="button">Connect</button></div>
+    </div></div>
+  </section>
+</div>
 <div class="toast" id="toast" role="status" hidden></div>
 <input id="file" type="file" accept="image/*" multiple hidden>
 
@@ -124,22 +154,10 @@ at.grid = get('mudbard-grid') || 'dots'; }
     <p>By continuing you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy policy</a>.</p>
   </div>
   <div id="signedIn" hidden>
-    <p id="who"></p>
-    <button class="plain" id="signOut" type="button">Sign out</button>
-    <h3>Use it with your AI app</h3>
-    <p>Every app takes the same address.</p>
+    <p>Use Müdbard with the AI app you already have. Every app takes the same address.</p>
     <div class="addr"><code id="address"></code><button class="plain" id="copy" type="button">Copy</button></div>
     <div class="apps" id="apps" role="group" aria-label="Your AI app"></div>
     <div class="howto" id="howto" aria-live="polite"></div>
-  </div>
-</dialog>
-<dialog class="dlg" id="mine" aria-labelledby="mineTitle">
-  <button class="x" type="button" aria-label="Close">×</button>
-  <h2 id="mineTitle" tabindex="-1" autofocus>My boards</h2>
-  <div>
-    <ul class="boards" id="boardList"></ul>
-    <form class="new" id="newForm"><input id="newName" maxlength="80" autocomplete="off" placeholder="Name a new board" aria-label="Name of the new board"><button class="main" type="submit">Create</button></form>
-    <button class="plain" id="keep" type="button">Sign in to keep your boards online</button>
   </div>
 </dialog>
 <script src="nav.js"></script>

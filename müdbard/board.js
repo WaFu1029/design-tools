@@ -3,7 +3,8 @@ import {sync} from './online/sync.js';
 import {CONNECTOR, API, supabase} from './online/config.js';
 import {pull, inkOn, lch, family, HUES} from './color.js';
 import {firstBoard, sample} from './samples.js';
-import {related, ideas, looksOf, crowded} from './related.js';
+import {related, ideas, crowded} from './related.js';
+import {looksOf, shownTags, autoOf, byHand, showing} from './auto.js';
 import {MAX, areas, within, touch, hasTag, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
 import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
@@ -11,7 +12,10 @@ import {judge, asked} from './everywhere.js';
 import {MOST, placesOf, arrange, matches, fingerprint, settle, adopt, refit, cleanConfig} from './configs.js';
 import {configurator} from './configure.js';
 import {picker} from './picker.js';
+import {palette, contrast} from './palette.js';
+import {boardsPage} from './boards.js';
 import {connectSteps} from './apps.js';
+import {openPage, pageOpen, onPage, startPages} from './pages.js';
 import {figmaOf, isFigma, pageOf, embedOf, isSvg, isLayers} from './figma.js';
 
 const $ = id => document.getElementById(id);
@@ -19,6 +23,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
 const uid = () => crypto.randomUUID();
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const kept = (k, or) => { try { return localStorage.getItem(k) || or; } catch { return or; } };
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const EASE = {duration: 350, easing: 'cubic-bezier(.4,0,.2,1)'};
 const GAP = 10, LABEL = 24, SEED = 2; // the sample board's version: raise it to show everyone a new one
@@ -45,7 +50,7 @@ function elsewhere(list) {
   const back = [];
   for (const {board: id, tags} of list) {
     const b = boards.find(x => x.id === id), was = []; if (!b) continue;
-    for (const [i, t] of tags) { const it = b.items.find(x => x.id === i); if (it) { was.push([i, it.tags || []]); setTags(it, t); } }
+    for (const [i, t] of tags) { const it = b.items.find(x => x.id === i); if (it) { was.push([i, {tags: it.tags || [], auto: autoOf(it)}]); putTags(it, t); } }
     if (was.length) { delete b.sample; b.at = Date.now(); persist(b); back.push({board: id, tags: was}); }
   }
   return back;
@@ -93,13 +98,13 @@ function tintsOf(i) {
   })().catch(() => { tints.delete(i.src); return null; }));
   return tints.get(i.src);
 }
-/** Gives a new thing the tags someone asked to have on everything they fit. */
-const alsoAsked = (it, pal) => setTags(it, [...it.tags || [], ...asked.fitting(pal)]);
+/** Gives a new thing the tags someone asked to have on everything they fit. They asked, so these count as their own, not automatic. */
+const alsoAsked = (it, pal) => { const want = asked.fitting(pal), auto = autoOf(it).filter(t => !want.some(w => w.toLowerCase() === t.toLowerCase())); return want.length ? putTags(it, {tags: [...it.tags || [], ...want], auto}) : it; };
 /** `known` tags it with what its colors plainly say. The less certain tags are only offered, in the focus view and the Tag menu. */
 async function keepImage(blob, wide = 280, known = true) {
   const d = await digest(blob), f = {id: uid(), blob: d.blob, at: Date.now()};
   await store.put('blobs', f); blobs.set(f.id, f.blob); urls.set(f.id, Promise.resolve(URL.createObjectURL(f.blob)));
-  const it = setTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal, named: true}, known ? d.sure : []);
+  const sure = known ? d.sure : [], it = putTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal, named: true}, {tags: sure, auto: sure});
   return known ? alsoAsked(it, d.fine) : it;
 }
 /** Images an AI app added arrive as plain files. Pulls their colors, and lightens the heavy ones for next time. */
@@ -110,7 +115,7 @@ async function finishImages(b) {
     if (old.size > 6e5 && old.type !== 'image/gif' && blob.size < old.size * .8) { await store.put('blobs', {id: it.src, blob, at: Date.now()}); blobs.set(it.src, blob); cloud?.replace(it.src, blob).catch(() => {}); }
     const now = b.items.find(i => i.id === it.id); if (!now || now.pal) continue;
     if (Math.abs(r / now.r - 1) > .02 && Math.abs(now.w / now.h / now.r - 1) < .02) { now.h = Math.round(now.w / r); eachSetup(b, l => l.map(c => refit(c, now))); } // turned by its camera data
-    now.r = r; now.pal = pal; alsoAsked(now, fine); fold(b, [now]); nameColors(b); if (b === board) render();
+    now.r = r; now.pal = pal; now.auto ||= []; alsoAsked(now, fine); fold(b, [now]); nameColors(b); if (b === board) render();
     persist(b); cloud?.push();
   } catch { /* An image that can't be read stays as it is. */ }
 }
@@ -126,7 +131,11 @@ function cleanTags(list) {
   return out.slice(0, MAX);
 }
 const setTags = (it, tags) => { const t = cleanTags(tags); if (t.length) it.tags = t; else delete it.tags; return it; };
-const label = it => it.tags?.length ? `[${it.tags.join(', ')}]` : '';
+/** The same, keeping track of which ones the page added itself. */
+const putTags = (it, {tags, auto}) => { setTags(it, tags); if (it.auto || it.type === 'image' || it.type === 'color') it.auto = auto.filter(t => it.tags?.includes(t)); return it; };
+/** Changes the tags someone sees on a thing. */
+const tagged = (it, seen) => putTags(it, byHand(it, cleanTags(seen)));
+const label = it => { const t = shownTags(it); return t.length ? `[${t.join(', ')}]` : ''; };
 
 /* ---------- Drawing the board ---------- */
 function fill(body, it) {
@@ -151,7 +160,10 @@ function fill(body, it) {
   if (it.type === 'color') body.replaceChildren(el('span', 'hex', it.hex)); else body.textContent = it.text;
 }
 /** Loose text sits on the canvas itself, so black text turns light in dark mode, and the other way round. */
-function readable(hex) { const {L, C} = lch(hex); return C < .06 && (dark() ? L < .5 : L > .85) ? 'var(--ink)' : hex; }
+function readable(hex) {
+  if (chosen.theme === 'custom') return contrast(hex, chosen.custom.vars['--ground']) < 3 ? 'var(--ink)' : hex;
+  const {L, C} = lch(hex); return C < .06 && (dark() ? L < .5 : L > .85) ? 'var(--ink)' : hex;
+}
 const looks = it => `is-${it.type}${it.flip ? ' flip' : ''}${it.gray ? ' gray' : ''}`;
 function make(it) {
   const e = el('div'), body = el('div', 'body'), grip = el('div', 'grip');
@@ -167,7 +179,7 @@ function render() {
     e.className = `item ${looks(it)}${sel.has(it.id) ? ' sel' : ''}${land ? ' land' : ''}${it.head ? ' head' : ''}${tight.has(it.id) ? ' tight' : ''}${lit && !lit.has(it.id) ? ' dim' : ''}${focus?.it.id === it.id ? ' away' : ''}`;
     e.style.transform = `translate(${it.x}px,${it.y}px)`; e.style.width = it.w + 'px'; e.style.height = it.h + 'px'; e.style.setProperty('--h', it.h + 'px');
     e.children[1].textContent = label(it); e.tabIndex = lit && !lit.has(it.id) ? -1 : 0;
-    e.setAttribute('aria-label', it.head ? `Group ${it.group}` : [it.title || (it.type === 'note' || it.type === 'type' ? it.text.slice(0, 80) || 'Empty note' : it.type === 'color' ? it.hex : it.type === 'pin' ? 'Pin from Pinterest' : it.type === 'figma' ? 'Frame from Figma' : 'Image'), it.tags?.join(', ')].filter(Boolean).join('. '));
+    e.setAttribute('aria-label', it.head ? `Group ${it.group}` : [it.title || (it.type === 'note' || it.type === 'type' ? it.text.slice(0, 80) || 'Empty note' : it.type === 'color' ? it.hex : it.type === 'pin' ? 'Pin from Pinterest' : it.type === 'figma' ? 'Frame from Figma' : 'Image'), shownTags(it).join(', ')].filter(Boolean).join('. '));
     fill(e.firstChild, it);
     e.style.zIndex = z++; // not page order, since moving a pin in the page would load it again
   }
@@ -245,11 +257,17 @@ async function addFiles(files, at) {
   if (bad) toast(`${countOf(bad, 'file')} couldn’t be opened as an image.`);
 }
 /** A swatch's tags follow its color: what the old one said comes off, what the new one says goes on, and the person's own stay. */
-const swatch = (it, hex) => { const says = () => [...looksOf(it).sure, ...asked.fitting([{hex: it.hex, w: 1}])], old = it.hex ? says() : []; it.hex = hex; it.named = true; return setTags(it, [...says(), ...(it.tags || []).filter(t => !old.includes(t))]); };
+const swatch = (it, hex) => {
+  const fits = () => asked.fitting([{hex: it.hex, w: 1}]), old = it.hex ? [...autoOf(it), ...fits()] : [], own = (it.tags || []).filter(t => !old.includes(t));
+  it.hex = hex; it.named = true; const mine = [...fits(), ...own], auto = looksOf(it).sure.filter(t => !mine.some(m => m.toLowerCase() === t.toLowerCase())); return putTags(it, {tags: [...auto, ...mine], auto});
+};
 /** Swatches and pictures from an AI app, or from before colors were named, get the names of their colors once. `named` marks them, so a name taken off after that stays off. */
 function nameColors(b) {
   const list = b.items.filter(i => !i.named && (i.type === 'color' || i.type === 'image' && i.pal)); if (!list.length) return;
-  for (const i of list) { i.named = true; setTags(i, [...i.tags || [], ...i.type === 'color' ? [family(i.hex)] : looksOf(i).sure.filter(t => HUES.includes(t))]); }
+  for (const i of list) {
+    const auto = autoOf(i), had = i.tags || [], names = i.type === 'color' ? [family(i.hex)] : looksOf(i).sure.filter(t => HUES.includes(t)), fresh = names.filter(t => !had.some(x => x.toLowerCase() === t.toLowerCase()));
+    i.named = true; putTags(i, {tags: [...had, ...fresh], auto: [...auto, ...fresh]});
+  }
   fold(b, list); persist(b); cloud?.push();
 }
 const noteItem = text => ({id: uid(), type: 'note', w: 240, h: 120, text, hex: '#ffe27a'});
@@ -358,8 +376,9 @@ canvas.addEventListener('pointermove', e => {
     if (act.near) guide(guides(holding([i], new Set()), act.near, true)); render();
   } else if (act.k === 'lasso') { act.pts.push([e.clientX, e.clientY]); $('loop').toggleAttribute('hidden', false); $('loop').firstElementChild.setAttribute('d', 'M' + act.pts.map(p => p.join(' ')).join('L') + 'Z'); }
 });
-/* Snapping. Hold Cmd or Ctrl to place things freely. */
-const loose = e => e.metaKey || e.ctrlKey;
+/* Snapping. Hold Cmd or Ctrl to place things freely, or turn it off in Settings. */
+let snaps = kept('mudbard-snap', 'on') !== 'off';
+const loose = e => !snaps || e.metaKey || e.ctrlKey;
 /** Everything on screen that isn't moving. */
 function still(moving) {
   const lit = org.shown(), x = -view.x / view.z, y = -view.y / view.z, X = x + innerWidth / view.z, Y = y + innerHeight / view.z;
@@ -436,6 +455,7 @@ canvas.addEventListener('focusin', e => { // tabbing to something off screen bri
 /* ---------- Keys, paste, drop ---------- */
 const typing = e => e.target.matches?.('input,textarea') || $('dlg').open;
 addEventListener('keydown', e => {
+  if (pageOpen()) { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) openPage(''); return; }
   if (typing(e)) return;
   const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey, it = e.target.closest?.('.item');
   if (e.key === 'Escape' && !$('nav').classList.contains('open')) { if (focus) closeFocus(); else if (opened()) { const id = opened(); drawer(''); $(id).focus(); } else if (act) stopAct(true); else if (!sel.size && tool === 'select' && org.clear()) return; else { sel.clear(); setTool('select'); render(); } return; }
@@ -462,16 +482,16 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.key === ' ') space = false; }); addEventListener('blur', () => { space = false; });
 addEventListener('paste', e => {
   const files = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain');
-  if (focus || (typing(e) && !(files.length && e.target.id === 'linkUrl'))) return;
+  if (focus || pageOpen() || (typing(e) && !(files.length && e.target.id === 'linkUrl'))) return;
   if (files.length) addMenu(false);
   if (files.length) addFiles(files);
   else if (isLayers(e.clipboardData.getData('text/html'))) toast('Only Figma can read a plain copy. Right-click the frame there and choose Copy link to selection, or Copy as PNG, then paste that.', text.trim() ? {label: 'Paste the text', run: () => addText(text)} : null);
   else if (text) addText(text);
 });
-addEventListener('dragover', e => { e.preventDefault(); if (!focus) canvas.classList.add('drop'); });
+addEventListener('dragover', e => { e.preventDefault(); if (!focus && !pageOpen()) canvas.classList.add('drop'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) canvas.classList.remove('drop'); });
 addEventListener('drop', e => {
-  e.preventDefault(); canvas.classList.remove('drop'); if (focus) return;
+  e.preventDefault(); canvas.classList.remove('drop'); if (focus || pageOpen()) return;
   const at = toWorld(e.clientX, e.clientY), files = [...e.dataTransfer.files], text = e.dataTransfer.getData('text/uri-list').split('\n')[0] || e.dataTransfer.getData('text/plain');
   if (files.length) addFiles(files, at); else if (text) addText(text, at);
 });
@@ -485,6 +505,7 @@ const LINKS = {
 const DRAWERS = ['add', 'view', 'config', 'tag', 'group'];
 /** Opens one of the toolbar's drawers, or closes them all. */
 function drawer(which) {
+  if (which !== 'view') pickTheme(null);
   $('linkForm').hidden = $('linkTip').hidden = true; for (const k in LINKS) $(k).hidden = false;
   for (const id of DRAWERS) { $(id + 'Pop').hidden = id !== which; $(id).setAttribute('aria-expanded', id === which); }
   if (which === 'tag' || which === 'group') { org.menu(which, true); $(which + 'Field').focus({preventScroll: true}); }
@@ -514,7 +535,7 @@ $('remove').onclick = remove;
 
 /* ---------- Tags and groups ---------- */
 const org = organizer({
-  board: () => board, boards: () => boards, sel, uid, spot, cleanTags, setTags, undo, center: middle,
+  board: () => board, boards: () => boards, sel, uid, spot, cleanTags, setTags: tagged, undo, center: middle,
   toast: (...a) => toast(...a), close: () => drawer(''), open: b => { hideToast(); show(b); },
   changed: (kept = true) => kept ? changed() : render(),
   change(run) { remember(); run(board); changed(); },
@@ -523,15 +544,16 @@ const org = organizer({
   retag(edit, was) {
     const before = snap(), same = (a, b) => a.length === b.length && a.every((t, n) => t === b[n]); let n = 0; const others = [];
     for (const b of boards) {
-      const hits = b.items.filter(i => i.tags).map(i => [i.id, edit(i.tags), i]).filter(([, t, i]) => !same(t, i.tags)); if (!hits.length) continue;
-      n += hits.length; if (b === board) hits.forEach(([, t, i]) => setTags(i, t)); else others.push({board: b.id, tags: hits.map(([id, t]) => [id, t])});
+      const hits = b.items.map(i => [i, shownTags(i)]).filter(([, t]) => t.length).map(([i, t]) => [i, t, edit(t)]).filter(([, was, t]) => !same(t, was)); if (!hits.length) continue;
+      n += hits.length; if (b === board) hits.forEach(([i, , t]) => tagged(i, t)); else others.push({board: b.id, tags: hits.map(([i, , t]) => [i.id, byHand(i, t)])});
     }
     if (n) remember(before, elsewhere(others), was); return n;
   },
   /** Adds a tag to everything on every board that it's true of, as one undo step, and to new things from then on.
       Things that already have it are left alone. Returns {n, on, full, blind}: how many got it, on how many boards, and how many were full or can't be looked at. */
   async everywhere(tag, by, was, busy) {
-    const test = judge(by), all = boards.flatMap(b => b.items.filter(i => !i.head && !hasTag(i, tag)).map(i => ({b: b.id, id: i.id, i}))), hits = new Set(); let blind = 0, full = 0, n = 0, done = 0;
+    const is = t => t.toLowerCase() === tag.toLowerCase(), lacks = i => !(i.tags || []).some(is) || autoOf(i).some(is); // one the page put there itself becomes theirs
+    const test = judge(by), all = boards.flatMap(b => b.items.filter(i => !i.head && lacks(i)).map(i => ({b: b.id, id: i.id, i}))), hits = new Set(); let blind = 0, full = 0, n = 0, done = 0;
     for (const {i, id} of all) {
       if (i.type === 'image' || i.type === 'color') { const pal = await tintsOf(i); if (!pal) blind++; else if (test(pal)) hits.add(id); }
       else if (i.type === 'pin' || i.type === 'figma') blind++;
@@ -540,9 +562,10 @@ const org = organizer({
     // Looking takes a moment, so what is on the boards by now is what counts.
     const before = snap(), others = [], on = new Set();
     for (const b of boards) {
-      const add = b.items.filter(i => hits.has(i.id) && !hasTag(i, tag)), room = add.filter(i => (i.tags?.length || 0) < MAX); full += add.length - room.length;
-      if (!room.length) continue; n += room.length; on.add(b.id);
-      if (b === board) for (const i of room) setTags(i, [...i.tags || [], tag]); else others.push({board: b.id, tags: room.map(i => [i.id, [...i.tags || [], tag]])});
+      const add = b.items.filter(i => hits.has(i.id) && lacks(i)), room = add.filter(i => hasTag(i, tag) || shownTags(i).length < MAX), fresh = room.filter(i => !hasTag(i, tag)).length; full += add.length - room.length;
+      const own = i => { const {tags, auto} = byHand(i, hasTag(i, tag) ? shownTags(i) : [...shownTags(i), tag]); return {tags, auto: auto.filter(t => !is(t))}; };
+      if (!room.length) continue; n += fresh; if (fresh) on.add(b.id);
+      if (b === board) for (const i of room) putTags(i, own(i)); else others.push({board: b.id, tags: room.map(i => [i.id, own(i)])});
     }
     remember(before, elsewhere(others), was); if (focus && !focus.edited) focus.before = snap(); changed();
     return {n, on: on.size, full, blind};
@@ -600,8 +623,7 @@ const conf = configurator({
 });
 
 const dark = () => document.documentElement.dataset.theme === 'dark';
-const OS = matchMedia('(prefers-color-scheme:dark)'), kept = (k, or) => { try { return localStorage.getItem(k) || or; } catch { return or; } };
-/** Theme and background: remembered here, and set before the first paint by the script in index.html. */
+const OS = matchMedia('(prefers-color-scheme:dark)');
 /* Full screen. Older Safari has its own names for this, and iPhones can't do it, so there the choice is hidden. */
 const root = document.documentElement, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 async function fullScreen(on) {
@@ -613,20 +635,63 @@ const showFull = () => { for (const b of $('full').querySelectorAll('button')) b
 $('full').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled); showFull();
 $('full').onclick = e => { const b = e.target.closest('button'); if (b) fullScreen(b.value === 'on'); };
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, showFull);
-const chosen = {theme: kept('mudbard-theme', 'system'), grid: kept('mudbard-grid', 'dots'), step: 50};
+/** Theme and background: remembered here, and set before the first paint by theme.js and the script in index.html.
+    Without a choice the page follows the device, and the button of the theme it shows is lit. */
+const keptTheme = () => { const t = kept('mudbard-theme', ''); let c = null; try { c = JSON.parse(kept('mudbard-custom', 'null')); } catch {} c = /^#[0-9a-f]{6}$/.test(c?.hex) ? {hex: c.hex, ...palette(c.hex)} : null; return {theme: t === 'light' || t === 'dark' || (t === 'custom' && c) ? t : '', custom: c}; };
+const chosen = {...keptTheme(), grid: kept('mudbard-grid', 'dots'), step: 50};
 { const s = kept('mudbard-step', ''), n = {fine: 80, coarse: 15}[s] ?? parseFloat(s); if (n >= 0 && n <= 100) chosen.step = n; } // 0 is 60px apart, 100 is 8px
+// The View menu and the Settings page both have these.
+const sliders = document.querySelectorAll('[data-look=step]');
 function drawLook() {
-  const at = document.documentElement.dataset, was = dark();
-  if (chosen.theme === 'dark' || (chosen.theme === 'system' && OS.matches)) at.theme = 'dark'; else delete at.theme;
-  at.grid = chosen.grid; $('steps').hidden = chosen.grid === 'none';
-  for (const [id, v] of [['themes', chosen.theme], ['grids', chosen.grid]]) for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === v);
-  if (!board) return; drawView(); if (was !== dark()) render();
+  const at = root.dataset, look = () => root.style.getPropertyValue('--ground') + dark(), was = look();
+  paintTheme(chosen.theme, chosen.custom);
+  at.grid = chosen.grid; $('steps').hidden = $('stepRow').hidden = chosen.grid === 'none';
+  const lit = {theme: chosen.theme || (dark() ? 'dark' : 'light'), grid: chosen.grid};
+  for (const k in lit) for (const b of document.querySelectorAll(`[data-look=${k}] button`)) b.setAttribute('aria-pressed', b.value === lit[k]);
+  for (const s of sliders) s.value = chosen.step;
+  if (!board) return; drawView(); if (was !== look()) render();
 }
-for (const [id, k] of [['themes', 'theme'], ['grids', 'grid']]) $(id).onclick = e => { const v = e.target.value; if (!v) return; chosen[k] = v; try { localStorage.setItem('mudbard-' + k, v); } catch {} drawLook(); };
-$('step').value = chosen.step;
-$('step').oninput = e => { chosen.step = +e.target.value; try { localStorage.setItem('mudbard-step', chosen.step); } catch {} drawView(); };
+const saveLook = (k, v) => { try { localStorage.setItem('mudbard-' + k, v); } catch {} }, keepLook = (k, v) => { chosen[k] = v; saveLook(k, v); drawLook(); };
+for (const p of document.querySelectorAll('[data-look=grid]')) p.onclick = e => { if (e.target.value) keepLook('grid', e.target.value); };
+for (const s of sliders) s.oninput = () => keepLook('step', +s.value);
+/** The color the whole page is made from. Several can arrive between two frames while dragging, and only the last is drawn. */
+let tinting = 0;
+function tint(hex) {
+  chosen.theme = 'custom'; chosen.custom = {hex, ...palette(hex)};
+  tinting ||= requestAnimationFrame(() => { tinting = 0; if (chosen.theme === 'custom') { saveLook('custom', JSON.stringify(chosen.custom)); keepLook('theme', 'custom'); } });
+}
+/** Opens the picker under one of the Theme rows, or with nothing folds it. */
+let themePicker = null; // {box, settle, row}
+function pickTheme(row, back) {
+  if (themePicker) {
+    const {box, settle, row: was} = themePicker, b = was.querySelector('[value=custom]'); themePicker = null;
+    settle(); box.remove(); b.setAttribute('aria-expanded', false); if (back) b.focus({preventScroll: true});
+  }
+  if (!row) return;
+  themePicker = {...picker(chosen.custom.hex, {close: () => pickTheme(null, true), change: tint}), row};
+  row.querySelector('[value=custom]').setAttribute('aria-expanded', true);
+  (row.closest('.rows>div') || row).after(themePicker.box); themePicker.box.scrollIntoView({block: 'nearest'});
+}
+for (const row of document.querySelectorAll('[data-look=theme]')) row.onclick = e => {
+  const v = e.target.value; if (!v) return;
+  const open = themePicker?.row === row; pickTheme(null);
+  if (v !== 'custom') return keepLook('theme', v);
+  if (chosen.theme !== v) tint(chosen.custom?.hex || (dark() ? '#1d2a44' : '#dbe6f7')); // a color to start from, so the hue slider does something at once
+  if (!open) pickTheme(row);
+};
 $('step').onkeydown = e => { if (e.key === 'Escape') { drawer(''); $('view').focus(); } };
-OS.addEventListener('change', drawLook); drawLook();
+OS.addEventListener('change', () => { drawLook(); if (board) render(); }); drawLook();
+addEventListener('storage', e => { if (/^mudbard-(theme|custom)$/.test(e.key)) { pickTheme(null); Object.assign(chosen, keptTheme()); drawLook(); if (board) render(); } }); // picked in another tab
+
+/* The switches in Settings. Turning automatic tags or groups off only hides them, so there is nothing to undo. */
+function readSwitches() {
+  const was = showing.tags + ' ' + showing.groups; showing.again(); snaps = kept('mudbard-snap', 'on') !== 'off';
+  for (const p of document.querySelectorAll('[data-switch]')) for (const b of p.children) b.setAttribute('aria-pressed', b.value === (kept('mudbard-' + p.dataset.switch, 'on') === 'off' ? 'off' : 'on'));
+  if (board && was !== showing.tags + ' ' + showing.groups) { if (focus) closeFocus(true); org.reset(); render(); }
+}
+for (const p of document.querySelectorAll('[data-switch]')) p.onclick = e => { if (!e.target.value) return; try { localStorage.setItem('mudbard-' + p.dataset.switch, e.target.value); } catch {} readSwitches(); };
+addEventListener('storage', e => { if (e.key?.startsWith('mudbard-auto') || e.key === 'mudbard-snap') readSwitches(); }); // changed in another tab
+readSwitches();
 
 /* ---------- Focus view ---------- */
 let focus = null; // {it, hero, spots, ask, input, chips, fits, foot, mode, guess}
@@ -720,7 +785,7 @@ function organizeBox() {
   input.oninput = fitting;
   input.onkeydown = e => {
     if (e.key === 'Escape' && (input.value || focus.mode === 'group')) { e.preventDefault(); e.stopPropagation(); input.value = ''; aim('tag'); }
-    else if (e.key === 'Backspace' && !input.value && focus.mode === 'tag' && focus.it.tags?.length) { e.preventDefault(); untag(focus.it.tags.at(-1)); }
+    else if (e.key === 'Backspace' && !input.value && focus.mode === 'tag' && shownTags(focus.it).length) { e.preventDefault(); untag(shownTags(focus.it).at(-1)); }
   };
   const tools = el('div', 'tools2'); focus.groupBtn = btn('bin', '', () => aim(focus.mode === 'group' ? 'tag' : 'group')); tools.append(focus.groupBtn, btn('bin', 'Delete', bin));
   form.append(input, go); ask.append(focus.chips, form, focus.fits, tools, foot); return ask;
@@ -740,13 +805,13 @@ function fitting() {
   fits.replaceChildren(...out); while (fits.childElementCount > 1 && fits.scrollHeight > fits.clientHeight) fits.lastChild.remove();
 }
 function tagIt(v) {
-  const {it, guess} = focus, name = guess.tags.find(t => t.toLowerCase() === v.toLowerCase()) || cleanTags([v])[0], had = it.tags || []; if (!name) return;
+  const {it, guess} = focus, name = guess.tags.find(t => t.toLowerCase() === v.toLowerCase()) || cleanTags([v])[0], had = shownTags(it); if (!name) return;
   if (had.some(t => t.toLowerCase() === name.toLowerCase())) return toast(`This already has “${name}”.`);
   if (had.length >= MAX) return toast(`A thing can have up to ${MAX} tags. Take one off first.`);
   if (!guess.tags.includes(name)) org.keep(name);
-  step(() => setTags(it, [...had, name])); around(); focus.input.focus({preventScroll: true});
+  step(() => tagged(it, [...had, name])); around(); focus.input.focus({preventScroll: true});
 }
-function untag(name) { const {it} = focus; step(() => setTags(it, it.tags.filter(t => t !== name))); around(); focus.input.focus({preventScroll: true}); }
+function untag(name) { const {it} = focus; step(() => tagged(it, shownTags(it).filter(t => t !== name))); around(); focus.input.focus({preventScroll: true}); }
 function groupIt(v) {
   const name = tidyGroup(v), {it, guess} = focus, to = [it.group, ...guess.groups].find(g => g?.toLowerCase() === name.toLowerCase()) || name;
   if (to && to !== it.group) step(() => { board.items = join(board.items, new Set([it.id]), to, uid, spot); }); around();
@@ -754,7 +819,7 @@ function groupIt(v) {
 /** Redraws everything around the item after its tags or group change. */
 function around() {
   const {it, chips, hero} = focus; focus.guess = ideas(it, board, boards);
-  chips.hidden = !it.tags?.length; chips.replaceChildren(...(it.tags || []).map(t => { const b = btn('', t, () => untag(t)); b.append(el('span', '', '×')); b.setAttribute('aria-label', `Take off the tag ${t}`); b.title = 'Take off'; return b; }));
+  chips.hidden = !shownTags(it).length; chips.replaceChildren(...shownTags(it).map(t => { const b = btn('', t, () => untag(t)); b.append(el('span', '', '×')); b.setAttribute('aria-label', `Take off the tag ${t}`); b.title = 'Take off'; return b; }));
   hero.querySelector('.name-tags').textContent = label(it) || '[Add tags]'; aim('tag', true); offer(); layout();
 }
 
@@ -820,42 +885,28 @@ function show(b) {
 }
 function listBoards() {
   $('boardName').textContent = boards.length > 1 ? board?.name || '' : '';
-  if (!rowEdit) drawBoards();
+  shelf.draw();
 }
-const things = b => b.items.length === 1 ? '1 thing' : `${b.items.length} things`;
-/** The rows in My boards. One at a time can turn into a name field or a question; the list holds still while it does. */
-let rowEdit = null;
-function drawBoards(back) {
-  const icon = (label, path, run) => { const x = btn('icon', '', run); x.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`; x.title = label; return x; };
-  const end = to => { rowEdit = null; drawBoards(to); };
-  $('boardList').replaceChildren(...boards.map(b => {
-    const li = el('li'); li.dataset.id = b.id;
-    if (rowEdit?.id === b.id && rowEdit.kind === 'name') {
-      const f = el('form'), x = el('input'), ok = btn('main', 'Save'); ok.type = 'submit';
-      x.value = b.name; x.maxLength = 80; x.autocomplete = 'off'; x.setAttribute('aria-label', `New name for ${b.name}`);
-      f.onsubmit = e => { e.preventDefault(); renameBoard(b, x.value); end(b.id); };
-      f.append(x, ok, btn('quiet', 'Cancel', () => end(b.id))); li.append(f);
-    } else if (rowEdit?.id === b.id) {
-      li.className = 'ask-delete';
-      li.append(el('p', '', `Delete “${b.name}”${b.items.length ? ` and the ${things(b)} on it` : ''}? This can’t be undone.`), btn('main', 'Delete', () => { rowEdit = null; deleteBoard(b); }), btn('quiet', 'Cancel', () => end(b.id)));
-    } else {
-      const x = btn('open', '', () => { $('mine').close(); if (b !== board) show(b); });
-      x.setAttribute('aria-current', b === board); x.append(el('b', '', b.name), el('span', '', things(b)));
-      const edit = (kind, label, path) => { const e = icon(label, path, () => { rowEdit = {id: b.id, kind}; drawBoards(); }); e.setAttribute('aria-label', `${label} ${b.name}`); return e; };
-      li.append(x, edit('name', 'Rename', 'M3.5 16.500l.8-3.600L13.200 4a1.500 1.500 0 0 1 2.100 0l.7.7a1.500 1.500 0 0 1 0 2.100L7.100 15.700zM11.700 5.500l2.800 2.800'), edit('delete', 'Delete', 'M3.500 5.500h13M8 5.500V3.500h4v2M5 5.500l.7 11h8.600l.7-11M8.500 8.500v5M11.500 8.500v5'));
-    }
-    return li;
-  }));
-  const li = [...$('boardList').children].find(x => x.dataset.id === (rowEdit?.id || back)), x = rowEdit?.kind === 'name' ? li?.querySelector('input') : rowEdit ? li?.querySelector('.quiet') : li?.querySelector('.open');
-  if (rowEdit || back) { li?.scrollIntoView({block: 'nearest'}); x?.focus(); x?.select?.(); }
+/** An image's file for the previews. One that isn't on this device yet comes as its small version, which isn't kept. */
+const small320 = new Map();
+async function imageOf(src) {
+  const f = await store.get('blobs', src); if (f) return f.blob;
+  if (!small320.has(src) && cloud) { const got = await cloud.thumb(src).catch(() => null) || (await cloud.fetch(src).catch(() => null))?.blob; if (got) small320.set(src, got); }
+  return small320.get(src);
 }
+const shelf = boardsPage($('boardList'), {
+  boards: () => boards, current: () => board, shown: () => pageOpen() === 'boards', imageOf, readable,
+  open(b) { openPage(''); if (b !== board) show(b); },
+  create(name) { let n = 1; while (boards.some(b => b.name === `Board ${n}`)) n++; openPage(''); newBoard(name || `Board ${n}`); },
+  rename: renameBoard, remove: deleteBoard,
+});
 function renameBoard(b, name) {
   name = name.trim(); if (!name || name === b.name || !boards.includes(b)) return;
   b.name = name; delete b.sample; b.at = Date.now(); byName(); listBoards(); persist(b); cloud?.push();
 }
 async function deleteBoard(b) {
-  if (!boards.includes(b)) return drawBoards();
-  await cloud?.remove(b.id); await forget(b.id); drawBoards(board.id);
+  if (!boards.includes(b)) return;
+  await cloud?.remove(b.id); await forget(b.id);
 }
 const byName = () => boards.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
 function newBoard(name, items = [], extra) { const b = {id: uid(), name, items, at: Date.now(), ...extra}; boards.push(b); byName(); show(b); save(); return b; }
@@ -869,7 +920,7 @@ function clean(i) {
   try {
     const o = {id: String(i.id), type: i.type, x: num(i.x, -1e6, 1e6), y: num(i.y, -1e6, 1e6), w: num(i.w, 4, 2e4), h: num(i.h, 4, 2e4)};
     if (typeof i.group === 'string' && i.group) o.group = i.group.slice(0, 60);
-    setTags(o, i.tags); if (i.named) o.named = true;
+    setTags(o, i.tags); if (Array.isArray(i.auto)) o.auto = cleanTags(i.auto); if (i.named) o.named = true;
     if (i.type === 'image') {
       Object.assign(o, {src: String(i.src), r: num(i.r, .01, 100)});
       if (Array.isArray(i.pal)) o.pal = i.pal.slice(0, 12).map(c => ({hex: hex(c.hex), w: num(c.w, 0, 1e9)}));
@@ -912,7 +963,7 @@ async function signedIn(client, who, fresh) {
   let live = false; const came = [];
   cloud = sync(client, who.id, {
     boards: () => boards, clean, cleanConfig,
-    async set(b) { boards = boards.filter(x => x.id !== b.id); boards.push(b); came.push(b); byName(); listBoards(); await persist(b); if (live && !openWanted()) toast(`New board: “${b.name}”.`, {label: 'Open', run: () => show(b)}); },
+    async set(b) { boards = boards.filter(x => x.id !== b.id); boards.push(b); came.push(b); byName(); listBoards(); await persist(b); if (live && !openWanted()) toast(`New board: “${b.name}”.`, {label: 'Open', run: () => { openPage(''); show(b); }}); },
     async drop(id) { const b = boards.find(x => x.id === id); await forget(id); if (b && live) toast(`“${b.name}” was deleted on another device.`); },
     took(b, {put, del}, z) {
       let fresh = 0;
@@ -937,25 +988,22 @@ async function signedIn(client, who, fresh) {
   if (came.length && board !== came.at(-1)) show(came.at(-1));
   toast(boards.length > 1 ? 'You’re signed in. Open the menu for My boards.' : 'You’re signed in. This board is saved online now.');
 }
-function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('connect').textContent = user ? 'Connect AI' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; }
+function account() {
+  $('connect').textContent = user ? 'Connect AI' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = $('signIn').hidden = !!user; $('signedIn').hidden = $('signOut').hidden = !user; $('address').textContent = CONNECTOR;
+  $('whoTitle').textContent = user ? user.email || 'Signed in' : 'Not signed in'; $('who').textContent = user ? 'Your boards are saved online.' : 'Your boards are saved in this browser only.';
+}
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
 const LOCAL = 'http://127.0.0.1:8000', preview = ['127.0.0.1', 'localhost'].includes(location.hostname) && location.origin !== LOCAL && !API.startsWith('http://127.');
 $('google').disabled = preview; $('here').hidden = !preview;
 /** Opens a window with nothing else left open behind it. */
 function openWindow(d) { drawer(''); if ($('nav').classList.contains('open')) $('toggle').click(); if (!d.open) d.showModal(); }
-function openDialog(title = user ? 'Settings' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); }
+function openDialog(title = user ? 'Connect AI' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); }
 connectSteps($('apps'), $('howto'));
-$('connect').onclick = () => openDialog(user ? 'Connect AI' : 'Sign in');
-$('settings').onclick = () => openDialog();
-$('myBoards').onclick = () => { rowEdit = null; listBoards(); $('newName').value = ''; openWindow($('mine')); };
-$('mine').onclick = e => { if (e.target === $('mine') || e.target.closest('.x')) $('mine').close(); };
-$('mine').onclose = () => { rowEdit = null; };
-$('mine').addEventListener('keydown', e => { if (e.key === 'Escape' && rowEdit) { e.preventDefault(); const {id} = rowEdit; rowEdit = null; drawBoards(id); } });
-$('keep').onclick = () => { $('mine').close(); openDialog(); };
-$('newForm').onsubmit = e => {
-  e.preventDefault(); let n = 1; while (boards.some(b => b.name === `Board ${n}`)) n++;
-  $('mine').close(); newBoard($('newName').value.trim() || `Board ${n}`);
-};
+$('connect').onclick = $('connectApp').onclick = $('signIn').onclick = () => openDialog();
+$('settings').onclick = () => openPage('settings');
+$('myBoards').onclick = () => openPage('boards');
+onPage('boards', () => shelf.draw(true));
+$('keep').onclick = () => openDialog();
 $('dlg').onclick = e => { if (e.target === $('dlg') || e.target.closest('.x')) $('dlg').close(); };
 $('google').onclick = async () => {
   $('google').disabled = true; flush(); if (wanted) try { sessionStorage.setItem('mudbard-wanted', wanted); } catch {}
@@ -968,7 +1016,7 @@ $('signOut').onclick = async () => {
   if (safe === false) return toast('Some changes aren’t saved online yet. Check your connection, then sign out again.');
   await cloud?.stop(); const client = db; cloud = user = db = null; await client?.auth.signOut({scope: 'local'});
   await forgetAccount(); org.forget(); try { localStorage.removeItem('mudbard-user'); } catch {}
-  $('google').disabled = preview; account(); $('dlg').close(); toast('Signed out. Your boards are in your account.');
+  $('google').disabled = preview; account(); toast('Signed out. Your boards are in your account.');
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(CONNECTOR); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000); } catch { getSelection().selectAllChildren($('address')); } };
 addEventListener('hashchange', () => { if (readHash()) openWanted(true); });
@@ -1008,4 +1056,5 @@ if (boards.length && (seen || localStorage.getItem('mudbard-user'))) show(boards
 try { localStorage.setItem('mudbard-seed', SEED); } catch {}
 if (!store.persistent) toast('This browser isn’t saving boards, so they’ll be gone when you close the page.');
 store.sweep().catch(() => {});
+startPages(() => { if (focus) closeFocus(true); stopAct(true); drawer(''); hideToast(); if ($('nav').classList.contains('open')) $('toggle').click(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
 resume();
