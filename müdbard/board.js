@@ -3,8 +3,8 @@ import {sync} from './online/sync.js';
 import {CONNECTOR, API, supabase} from './online/config.js';
 import {pull, inkOn, lch, firstTags} from './color.js';
 import {firstBoard, sample} from './samples.js';
-import {follow, find, grab} from './suggest.js';
-import {areas, within, touch, groupsOn, prune, swapTag} from './groups.js';
+import {related, ideas} from './related.js';
+import {areas, within, touch, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
 import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
 import {picker} from './picker.js';
@@ -254,7 +254,7 @@ async function addText(text, at) {
   if (/^https?:\/\/([\w-]+\.)?pinimg\.com\//i.test(t)) return toast('Pinterest doesn’t let other sites copy its pictures. Right-click the picture there, choose Copy image, and paste that here.');
   if (/^https?:\/\/\S+$/.test(t)) {
     try {
-      const got = db ? await grab(db, t) : {blob: await (await fetch(t)).blob(), page: t}, it = await keepImage(got.blob);
+      const got = db ? await (await import('./online/find.js')).grab(db, t) : {blob: await (await fetch(t)).blob(), page: t}, it = await keepImage(got.blob);
       setTags(it, firstTags(it.pal)); it.from = got.page || t; return void reveal(add([it], at));
     } catch { return toast(db ? 'No image could be read from that link. Save the picture and drop it here.' : 'That site won’t share its picture with this page. Save it and drop the file here.'); }
   }
@@ -503,19 +503,19 @@ $('step').onkeydown = e => { if (e.key === 'Escape') { drawer(''); $('view').foc
 OS.addEventListener('change', drawLook); drawLook();
 
 /* ---------- Focus view ---------- */
-let focus = null; // {it, hero, spots, ask, foot}
-const used = () => new Set(board.items.flatMap(i => [i.title, i.from].filter(Boolean)));
+let focus = null; // {it, hero, spots, ask, input, chips, fits, foot, mode, guess}
 const small = () => innerWidth < 720;
 function layout() {
-  const {it, hero, ask, spots} = focus, W = innerWidth, H = innerHeight, tiny = small(), cx = W / 2, cy = H * (tiny ? .42 : .47);
-  const k = Math.min((tiny ? W * .56 : Math.min(400, W * .34)) / it.w, Math.min(400, H * (tiny ? .3 : .4)) / it.h, it.type === 'image' ? 3 : 1.6);
+  const {it, hero, ask, spots} = focus, W = innerWidth, H = innerHeight, tiny = small(), cx = W / 2, under = ask.offsetHeight;
+  const k = Math.min((tiny ? W * .56 : Math.min(400, W * .34)) / it.w, Math.max(80, Math.min(400, H * (tiny ? .28 : .4), H - under - (tiny ? 310 : 190))) / it.h, it.type === 'image' ? 3 : 1.6);
   const w = Math.round(it.w * k), h = Math.round(it.h * k), a = Math.max(w / 2, 90), b = h / 2;
+  const cy = b + Math.max(tiny ? 158 : 130, 60 + (H - 80 - h - 22 - under - (tiny ? 90 : 0)) / 2);
   Object.assign(hero.style, {left: cx - w / 2 + 'px', top: cy - b + 'px', width: w + 'px', height: h + 'px'});
   if (it.type === 'type') hero.querySelector('.body').style.fontSize = it.size * k + 'px';
   if (it.type === 'pin' || it.type === 'figma') fill(hero.querySelector('.body'), {...it, w, h});
   ask.style.left = cx + 'px'; ask.style.top = cy + b + 22 + 'px';
-  const at = tiny ? [[-W * .23, -b - 62], [W * .23, -b - 104], [-W * .23, b + 178], [W * .23, b + 220]]
-    : [[-20, -b - 84], [-a - 170, -b * .5 - 10], [a + 190, -b * .55 - 20], [-Math.max(a, 150) - 130, b + 26], [Math.max(a, 150) + 150, b + 40]];
+  const at = tiny ? [[-W * .23, -b - 62], [W * .23, -b - 104], [-W * .23, b + under + 52], [W * .23, b + under + 94]]
+    : [[-20, -b - 84], [-a - 170, -b * .5 - 10], [a + 190, -b * .55 - 20], [-Math.max(a, 150) - 170, b + 26], [Math.max(a, 150) + 190, b + 40]];
   const s = focus.s = tiny ? 84 : clamp(Math.min(W * .1, H * .15), 92, 136), edge = s * 1.25;
   spots.forEach((p, i) => { p.x = clamp(cx + at[i][0], edge, W - edge); p.y = clamp(cy + at[i][1], 80, H - 50); p.e.style.left = p.x + 'px'; p.e.style.top = p.y + 'px'; if (p.on) fan(p); });
   if (focus.picker) placePicker();
@@ -540,35 +540,31 @@ function placePicker() {
   box.classList.toggle('over', over); Object.assign(box.style, {left: x + 'px', top: y + 'px', height: tall + 'px'});
   for (const s of focus.spots) { const t = s.e.querySelector('.tag'), a = t.offsetWidth / 2, b = t.offsetHeight / 2; s.e.classList.toggle('under', s.x + a > x - 4 && s.x - a < x + w + 4 && s.y + b > y - 4 && s.y - b < y + tall + 4); }
 }
-function openFocus(it) {
+/** Opens one thing, growing from its place on the board, or from `at`. */
+function openFocus(it, at) {
   if (focus) return;
   const root = $('focus'), hero = el('div', `hero ${looks(it)}`), body = el('div', 'body'); fill(body, it); hero.append(body);
-  const from = els.get(it.id).getBoundingClientRect();
+  const from = at || els.get(it.id).getBoundingClientRect();
   focus = {it, hero, spots: [], before: snap()};
   if (it.type === 'note' || it.type === 'type') {
     if (it.type === 'note') { const t = el('textarea'); t.value = it.text; t.placeholder = 'Write a note'; t.maxLength = 5000; t.setAttribute('aria-label', 'Note'); body.textContent = ''; t.oninput = () => { focus.it.text = t.value; focus.edited = true; }; body.append(t); }
   } else if (it.type === 'color') { const b = btn('swatch', null, () => recolor(!focus.picker)); b.setAttribute('aria-label', 'Change color'); b.setAttribute('aria-expanded', false); body.append(b); }
   hero.append(tagLine());
-  const ask = focus.ask = el('div', 'ask'), form = el('form'), input = el('input'), go = btn('go', null), foot = focus.foot = el('p', 'foot');
-  input.placeholder = 'Or describe...'; input.setAttribute('aria-label', 'Describe what you want'); input.maxLength = 80; input.enterKeyHint = 'search';
-  go.type = 'submit'; go.setAttribute('aria-label', 'Find'); go.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2.5"/><path d="M13.5 6.5v4H7M9 8l-2.5 2.5L9 13"/></svg>';
-  form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (q) describe(q); };
-  form.append(input, go); foot.setAttribute('role', 'status'); ask.append(form, foot, btn('bin', 'Delete', bin)); root.replaceChildren(hero, ask);
-  sources(); offer();
+  root.replaceChildren(hero, organizeBox()); sources();
   root.hidden = false; root.classList.remove('out'); document.body.classList.add('focusing'); page.inert = true; els.get(it.id).classList.add('away');
-  layout();
+  around();
   const to = hero.getBoundingClientRect();
   if (!calm.matches) hero.animate([{transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width},${from.height / to.height})`}, {transform: 'none'}], EASE);
   (it.type === 'note' && !it.text ? hero.querySelector('textarea') : root).focus({preventScroll: true});
 }
-function closeFocus() {
+function closeFocus(quick) {
   if (!focus) return; recolor(false); const {it, hero, before, edited} = focus, root = $('focus'), e = els.get(it.id);
-  document.activeElement?.blur?.(); // lets an open tag field save itself first
+  document.activeElement?.blur?.();
   if (it.type === 'note' && !it.text.trim() && board.items.includes(it)) { focus = null; remember(before); board.items = board.items.filter(i => i !== it); changed(); }
   else { focus = null; if (edited) { remember(before); changed(); } }
   clearTimeout(overT); page.inert = false; root.classList.add('out'); document.body.classList.remove('focusing'); e.focus({preventScroll: true});
   const done = () => { e.classList.remove('away'); if (!focus) { root.hidden = true; root.replaceChildren(); } };
-  if (calm.matches || !e.isConnected) return done();
+  if (quick || calm.matches || !e.isConnected) return done();
   const a = hero.getBoundingClientRect(), b = e.getBoundingClientRect();
   hero.animate([{transform: 'none'}, {transform: `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${b.width / a.width},${b.height / a.height})`}], {...EASE, fill: 'forwards'}).finished.then(done, done);
 }
@@ -580,112 +576,115 @@ function bin() {
 /** Commits one change made in the focus view as its own undo step, along with any typing before it. */
 function step(run) { remember(focus.before); focus.edited = false; run(); changed(); focus.before = snap(); }
 
-function tagLine() {
-  const b = btn('name-tags', label(focus.it) || '[Add tags]', () => {
-    const {it} = focus; // read when clicked, since undo swaps the item for an older copy
-    const f = el('input', 'name-tags'); f.value = (it.tags || []).join(', '); f.placeholder = 'Up to 6 tags, with commas'; f.setAttribute('aria-label', 'Tags, separated by commas');
-    let done = false;
-    const end = keep => { if (done) return; done = true; const had = label(it); if (keep) { const next = cleanTags(f.value.split(',')); if (`[${next.join(', ')}]` !== (had || '[]')) step(() => setTags(it, next)); } f.replaceWith(tagLine()); if (focus && label(it) !== had) { offer(); layout(); } };
-    f.onblur = () => end(true); f.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(e.key === 'Enter'); focus?.hero.querySelector('.name-tags').focus(); } };
-    b.replaceWith(f); f.focus(); f.select();
-  });
-  b.title = 'Edit tags'; return b;
-}
+/** The line of tags above the item. Clicking it goes to the field that adds more. */
+function tagLine() { const b = btn('name-tags', label(focus.it) || '[Add tags]', () => aim('tag')); b.title = 'Edit tags'; return b; }
 const link = (text, href) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
-/** The line under the input: where pictures come from. Pixabay asks for this to be shown. */
+/** The last line: where the item came from, if it came from somewhere. */
 function sources() {
   const {foot, it} = focus; foot.replaceChildren();
-  if (it.from) foot.append(it.type === 'pin' ? 'This pin: ' : it.type === 'figma' ? 'This frame: ' : 'This image: ', link(it.credit || new URL(it.from).hostname.replace(/^www\./, ''), it.from), it.type === 'figma' ? '. It shows if its file is open to anyone with the link. ' : '. ');
-  if (db) foot.append('Pictures from ', link('Pixabay', 'https://pixabay.com/'), ', logos from ', link('Simple Icons', 'https://simpleicons.org/'));
-  else foot.append('Showing sample pieces. ', btn('', 'Sign in', () => openDialog()), ' to search.');
+  if (it.from) foot.append(it.type === 'pin' ? 'This pin: ' : it.type === 'figma' ? 'This frame: ' : 'This image: ', link(it.credit || new URL(it.from).hostname.replace(/^www\./, ''), it.from), it.type === 'figma' ? '. It shows if its file is open to anyone with the link.' : '');
 }
+
+/** The column under the item: its tags, one field that adds a tag or picks a group, and what would likely fit. */
+function organizeBox() {
+  const ask = focus.ask = el('div', 'ask'), form = el('form'), input = focus.input = el('input'), go = btn('go', null), foot = focus.foot = el('p', 'foot');
+  focus.mode = 'tag'; focus.chips = el('div', 'chips'); focus.fits = el('div', 'chips fits');
+  input.autocomplete = 'off'; input.enterKeyHint = 'done'; go.type = 'submit'; go.setAttribute('aria-label', 'Add'); go.innerHTML = '<svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>';
+  form.onsubmit = e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; const {mode} = focus; input.value = ''; mode === 'tag' ? tagIt(v) : groupIt(v); };
+  input.oninput = fitting;
+  input.onkeydown = e => {
+    if (e.key === 'Escape' && (input.value || focus.mode === 'group')) { e.preventDefault(); e.stopPropagation(); input.value = ''; aim('tag'); }
+    else if (e.key === 'Backspace' && !input.value && focus.mode === 'tag' && focus.it.tags?.length) { e.preventDefault(); untag(focus.it.tags.at(-1)); }
+  };
+  const tools = el('div', 'tools2'); focus.groupBtn = btn('bin', '', () => aim(focus.mode === 'group' ? 'tag' : 'group')); tools.append(focus.groupBtn, btn('bin', 'Delete', bin));
+  form.append(input, go); ask.append(focus.chips, form, focus.fits, tools, foot); return ask;
+}
+/** Points the field at tags or at groups. */
+function aim(mode, stay) {
+  const {input, groupBtn, it} = focus; focus.mode = mode; input.value = ''; input.maxLength = mode === 'tag' ? 24 : 60;
+  input.placeholder = mode === 'tag' ? 'Add a tag...' : 'Find or make a group...'; input.setAttribute('aria-label', mode === 'tag' ? 'Add a tag' : 'Find or make a group');
+  groupBtn.textContent = it.group ? `Group: ${it.group}` : 'Add to a group'; groupBtn.setAttribute('aria-pressed', mode === 'group'); fitting(); if (!stay) input.focus({preventScroll: true});
+}
+/** Two short rows of tags or groups to pick from: the likeliest ones, or the ones that match what is typed. */
+function fitting() {
+  const {input, fits, mode, it, guess} = focus, q = input.value.trim().toLowerCase(), all = mode === 'tag' ? guess.tags : guess.groups.filter(g => g !== it.group);
+  const row = all.filter(n => n.toLowerCase().includes(q)).sort((a, b) => q ? b.toLowerCase().startsWith(q) - a.toLowerCase().startsWith(q) : 0).slice(0, 12);
+  const out = row.map(n => { const b = btn('', n, () => { input.value = ''; mode === 'tag' ? tagIt(n) : groupIt(n); }); b.title = mode === 'tag' ? `Add the tag ${n}` : `Move to ${n}`; return b; });
+  if (mode === 'group' && it.group && !q) out.unshift(btn('', 'Take out of group', () => { step(() => { board.items = leave(board.items, new Set([it.id])); }); around(); }));
+  fits.replaceChildren(...out); while (fits.childElementCount > 1 && fits.scrollHeight > fits.clientHeight) fits.lastChild.remove();
+}
+function tagIt(v) {
+  const {it, guess} = focus, name = guess.tags.find(t => t.toLowerCase() === v.toLowerCase()) || cleanTags([v])[0], had = it.tags || []; if (!name) return;
+  if (had.some(t => t.toLowerCase() === name.toLowerCase())) return toast(`This already has “${name}”.`);
+  if (had.length >= 6) return toast('A thing can have up to 6 tags. Take one off first.');
+  if (!guess.tags.includes(name)) org.keep(name);
+  step(() => setTags(it, [...had, name])); around(); focus.input.focus({preventScroll: true});
+}
+function untag(name) { const {it} = focus; step(() => setTags(it, it.tags.filter(t => t !== name))); around(); focus.input.focus({preventScroll: true}); }
+function groupIt(v) {
+  const name = tidyGroup(v), {it, guess} = focus, to = [it.group, ...guess.groups].find(g => g?.toLowerCase() === name.toLowerCase()) || name;
+  if (to && to !== it.group) step(() => { board.items = join(board.items, new Set([it.id]), to, uid, spot); }); around();
+}
+/** Redraws everything around the item after its tags or group change. */
+function around() {
+  const {it, chips, hero} = focus; focus.guess = ideas(it, board, boards);
+  chips.hidden = !it.tags?.length; chips.replaceChildren(...(it.tags || []).map(t => { const b = btn('', t, () => untag(t)); b.append(el('span', '', '×')); b.setAttribute('aria-label', `Take off the tag ${t}`); b.title = 'Take off'; return b; }));
+  hero.querySelector('.name-tags').textContent = label(it) || '[Add tags]'; aim('tag', true); offer(); layout();
+}
+
+/* What is around the item: the person's own things that share a tag, the group or the colors. */
 function offer() {
   for (const p of focus.spots) p.e.remove();
-  focus.spots = follow(focus.it, used(), small() ? 4 : 5, db).map((t, i) => makeSpot(t, i));
+  focus.spots = related(focus.it, board, boards, small() ? 4 : 5).map((r, i) => makeSpot(r, i));
 }
 let overT = 0;
-function makeSpot(text, i) {
-  const p = {text, e: el('div', 'spot'), tiles: [], on: false, pinned: false}, tag = el('div', 'tag');
-  p.word = btn('word', `[${text}]`, () => { p.pinned = !p.pinned || !p.on; p.pinned ? pick(p) : drop(p); });
-  p.word.setAttribute('aria-expanded', false);
-  p.plus = btn('plus', '+', () => addAll(p)); p.plus.setAttribute('aria-label', `Add ${text} pictures to the board`); p.plus.title = 'Add these to the board';
-  tag.style.animationDelay = 120 + i * 45 + 'ms'; tag.append(p.word, p.plus); p.e.append(tag);
-  p.e.onpointerenter = e => { if (e.pointerType !== 'mouse') return; clearTimeout(overT); overT = setTimeout(() => pick(p), p.on ? 0 : db ? 250 : 60); };
+function makeSpot(r, i) {
+  const p = {...r, e: el('div', 'spot'), tiles: [], on: false, pinned: false}, tag = el('div', 'tag');
+  p.word = btn('word', r.kind === 'tag' ? `[${r.name}]` : r.name, () => { p.pinned = !p.pinned || !p.on; p.pinned ? pick(p) : drop(p); });
+  p.word.setAttribute('aria-expanded', false); tag.style.animationDelay = 120 + i * 45 + 'ms'; tag.append(p.word);
+  if (r.here && r.kind !== 'color') { // the count covers this item too, like the one in the organizer
+    const n = btn('plus', r.here + 1, () => { const {kind, name} = p; closeFocus(); org.only(kind, name); }); n.title = 'Show these on the board'; n.setAttribute('aria-label', `Show the ${r.here + 1} things in ${r.name} on the board`); tag.append(n);
+  }
+  p.e.append(tag);
+  p.e.onpointerenter = e => { if (e.pointerType !== 'mouse') return; clearTimeout(overT); overT = setTimeout(() => pick(p), p.on ? 0 : 60); };
   p.e.onpointerleave = e => { if (e.pointerType !== 'mouse') return; clearTimeout(overT); if (!p.pinned) overT = setTimeout(() => drop(p), 140); };
   $('focus').append(p.e); return p;
 }
 function drop(p) {
-  if (!p.on) return; p.on = p.pinned = false; p.e.classList.remove('on'); p.word.setAttribute('aria-expanded', false); p.e.querySelector('.none')?.remove();
+  if (!p.on) return; p.on = p.pinned = false; p.e.classList.remove('on'); p.word.setAttribute('aria-expanded', false);
   for (const t of p.tiles) { t.e.style.transform = 'translate(-50%,-50%) scale(.5)'; t.e.style.opacity = 0; setTimeout(() => t.e.remove(), 350); } p.tiles = [];
 }
-const trouble = e => e instanceof TypeError || !e?.message ? 'The search didn’t answer. Try again in a moment.' : e.message; // the search writes its own reasons
-const load = p => p.load ||= find(p.text, used(), 4, db).catch(e => { p.load = null; throw e; });
-async function pick(p) {
+function pick(p) {
   if (!focus?.spots.includes(p) || p.on) return;
   for (const o of focus.spots) if (o !== p) drop(o);
   p.on = true; p.e.classList.add('on'); p.word.setAttribute('aria-expanded', true);
-  let list; try { list = await load(p); } catch (e) { if (p.on) say(p, trouble(e)); return; }
-  if (!p.on || p.tiles.length || !focus?.spots.includes(p)) return;
-  if (!list.length) return say(p, db ? 'Nothing found for this.' : 'No sample pieces left for this.');
-  p.tiles = list.map(pic => {
-    const e = btn('tile', null, () => addSome(p, [pic])), img = el('img'); img.alt = ''; img.src = pic.url; img.draggable = false; e.append(img);
-    e.setAttribute('aria-label', `Add ${pic.title || pic.key} to the board`); e.title = pic.credit ? `Add this. By ${pic.credit}` : 'Add this one';
-    e.style.transform = 'translate(-50%,-50%) scale(.5)'; e.style.opacity = 0; p.e.prepend(e); return {e, pic};
+  p.tiles = p.found.slice(0, 4).map(({i, b}) => {
+    const e = btn('tile', null, () => hop(i, b, e)), what = i.title || i.text?.slice(0, 60) || i.hex || (i.type === 'pin' ? 'Pin from Pinterest' : i.type === 'figma' ? 'Frame from Figma' : 'Image');
+    if (i.type === 'image') { const img = el('img'); img.alt = ''; img.draggable = false; e.style.background = i.pal?.[0]?.hex || ''; urlFor(i.src).then(u => { if (u) img.src = u; }); e.append(img); }
+    else { e.append(el('span', '', what)); if (i.type === 'color' || i.type === 'note') Object.assign(e.style, {background: i.hex, color: inkOn(i.hex)}); }
+    e.title = b === board ? `Open ${what}` : `Open ${what}, on “${b.name}”`; e.setAttribute('aria-label', e.title);
+    e.style.transform = 'translate(-50%,-50%) scale(.5)'; e.style.opacity = 0; p.e.prepend(e); return {e, pic: i};
   });
   p.e.offsetWidth; fan(p);
 }
-function say(p, text) { p.e.querySelector('.none')?.remove(); p.e.append(el('div', 'none', text)); }
+/** Goes straight from one thing to another, on another board if that's where it is. */
+function hop(i, b, tile) {
+  const from = tile.getBoundingClientRect(); closeFocus(true); if (b !== board) show(b); org.clear();
+  const it = byId(i.id); if (!it) return; if (!inView(it)) fit(); openFocus(it, from);
+}
 /** Two by two behind the tag, overlapping, kept on the screen. */
 function fan(p) {
-  const s = focus.s, at = p.tiles.length === 1 ? [[0, -.72]] : [[-.5, -.62], [.46, -.72], [-.42, .55], [.55, .5]];
+  const s = focus.s, at = p.tiles.length === 1 ? [[0, -.72]] : p.tiles.length === 2 ? [[-.5, -.62], [.46, -.72]] : [[-.5, -.62], [.46, -.72], [-.42, .55], [.55, .5]];
   const dy = Math.max(0, 64 + s * 1.25 - p.y) - Math.max(0, p.y + s * 1.1 - innerHeight); // nudge away from the bar and the bottom edge
   p.tiles.forEach(({e, pic}, i) => {
     const r = pic.w / pic.h, w = clamp(s * Math.sqrt(r), s * .7, s * 1.45), h = w / r;
     Object.assign(e.style, {width: w + 'px', height: h + 'px', opacity: 1, transitionDelay: i * 30 + 'ms', transform: `translate(${at[i][0] * s - w / 2}px,${at[i][1] * s + dy - h / 2}px)`});
   });
 }
-async function addAll(p) { p.pinned = true; await pick(p); let list = []; try { list = await load(p); } catch { return; } if (list.length) addSome(p, list); }
-async function addSome(p, pics) {
-  if (p.busy) return; p.busy = p.plus.disabled = true; const {it} = focus, b = board, db0 = db;
-  const made = (await Promise.all(pics.map(async pic => {
-    try {
-      const n = await keepImage(pic.blob || (await grab(db0, pic.full)).blob, pic.w); setTags(n, pic.tags); n.title = (pic.title || pic.key).slice(0, 200);
-      if (pic.page) { n.from = pic.page; if (pic.credit) n.credit = String(pic.credit).slice(0, 200); } return n;
-    } catch { return null; }
-  }))).filter(Boolean);
-  p.busy = p.plus.disabled = false; if (board !== b) return;
-  if (!made.length) return toast('Those pictures couldn’t be fetched. Try again in a moment.');
-  const starts = new Map(p.tiles.map(t => [t.pic, t.e.getBoundingClientRect()])), put = () => add(made, {x: it.x + it.w / 2, y: it.y + it.h / 2});
-  if (focus?.it === it) { if (focus.edited) step(() => {}); put(); focus.before = snap(); } else put();
-  // Each picture flies from the fan to its place on the board.
-  if (!calm.matches && focus) pics.forEach((pic, i) => {
-    const a = starts.get(pic), e = els.get(made[i]?.id); if (!a || !e || made.length !== pics.length) return; const z = e.getBoundingClientRect(), g = el('img'); g.src = pic.url;
-    Object.assign(g.style, {position: 'absolute', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', transformOrigin: '0 0', borderRadius: '4px', pointerEvents: 'none', zIndex: 4}); $('focus').append(g);
-    g.animate([{transform: 'none', opacity: 1}, {transform: `translate(${z.left - a.left}px,${z.top - a.top}px) scale(${z.width / a.width},${z.height / a.height})`, opacity: .1}], {...EASE, duration: 550}).finished.finally(() => g.remove());
-  });
-  toast(`${countOf(made.length, 'picture')} added to the board.`, {label: 'Undo', run: () => { if (focus) { if (focus.edited) step(() => {}); const f = focus; focus = null; undo(); if (!byId(f.it.id)) return location.reload(); focus = f; f.it = byId(f.it.id); f.before = snap(); render(); refresh(p); } else undo(); }});
-  refresh(p);
-}
-/** After adding, a tag shows what is left. One with nothing left makes room for another. */
-async function refresh(p) {
-  if (!focus?.spots.includes(p)) return;
-  drop(p); p.load = null; const list = await load(p).catch(() => []); if (list.length || !focus?.spots.includes(p)) return;
-  const next = follow(focus.it, used(), 40, db).find(t => !focus.spots.some(o => o.text === t)), i = focus.spots.indexOf(p); p.e.remove();
-  if (next) focus.spots[i] = makeSpot(next, 0); else focus.spots.splice(i, 1); layout();
-}
-/** A description becomes a tag of its own, already open, in the top place. */
-async function describe(q) {
-  const p = {text: q}; focus.foot.textContent = 'Looking...'; const f = focus;
-  let list; try { list = await load(p); } catch (e) { if (focus === f) f.foot.textContent = trouble(e); return; }
-  if (focus !== f) return;
-  if (!list.length) { f.foot.textContent = db ? `Nothing found for “${q}”. Try fewer words.` : `No sample pieces match “${q}”. Try “retro” or “botanical”.`; return; }
-  sources(); for (const o of f.spots) drop(o); f.spots[0]?.e.remove(); const s = f.spots[0] = makeSpot(q, 0); s.load = p.load; layout(); s.pinned = true; pick(s);
-}
-$('focus').addEventListener('pointerdown', e => { if (focus?.picker && e.target !== $('focus') && !e.target.closest('.picker,.swatch')) recolor(false); });
-$('focus').addEventListener('click', e => { if (e.target !== $('focus')) return; if (focus?.picker) return recolor(false); const p = focus?.spots.find(p => p.pinned); p ? drop(p) : closeFocus(); });
+$('focus').addEventListener('click', e => { if (e.target !== $('focus')) return; const p = focus?.spots.find(p => p.pinned); p ? drop(p) : closeFocus(); });
 $('focus').addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.matches('textarea,.ask input')) { e.stopPropagation(); closeFocus(); } });
 $('focus').addEventListener('focusin', () => $('focus').scrollTo(0, 0));
-addEventListener('resize', () => { if (focus) { if (focus.spots.length > 4 && small()) offer(); layout(); } });
+addEventListener('resize', () => { if (focus) { if (focus.spots.length > 4 && small()) offer(); fitting(); layout(); } });
 
 /* ---------- Boards ---------- */
 function show(b) {
@@ -807,7 +806,7 @@ async function signedIn(client, who, fresh) {
   if (came.length && board !== came.at(-1)) show(came.at(-1));
   toast(boards.length > 1 ? 'You’re signed in. Open the menu for My boards.' : 'You’re signed in. This board is saved online now.');
 }
-function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('connect').textContent = user ? 'Connect Claude' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; if (focus) { sources(); offer(); layout(); } }
+function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('connect').textContent = user ? 'Connect Claude' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; }
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
 const LOCAL = 'http://127.0.0.1:8000', preview = ['127.0.0.1', 'localhost'].includes(location.hostname) && location.origin !== LOCAL && !API.startsWith('http://127.');
 $('google').disabled = preview; $('here').hidden = !preview;

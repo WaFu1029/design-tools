@@ -150,23 +150,34 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .tag button::after{content:"";position:absolute;inset:-6px 0} /* easier to hit */
 .tag button:hover{background:var(--press)}
 .word{padding:0 12px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plus{width:32px;padding:0}
+.plus{min-width:32px;padding:0 8px}
 .plus:disabled{opacity:.4;cursor:default}
 .on .tag button{background:var(--ink);color:var(--on)}
 .on .tag .plus:hover{background:var(--lit)}
 .tile{position:absolute;left:0;top:0;padding:0;border:0;border-radius:3px;overflow:hidden;background:var(--press);cursor:pointer;transition:transform var(--move),opacity 200ms,scale 150ms}
 .tile img{width:100%;height:100%;display:block;object-fit:cover}
+.tile span{display:block;padding:10px;font-size:12px;line-height:16px;text-align:left;overflow-wrap:anywhere}
 .tile:hover{scale:1.04;z-index:5}
-.none{position:absolute;top:30px;left:0;translate:-50% 0;width:max-content;max-width:220px;padding:6px 10px;background:var(--ink);color:var(--on);border-radius:3px;text-align:center;font-size:13px}
 
-.ask{position:absolute;translate:-50% 0;width:min(300px,calc(100vw - 32px));animation:pop 350ms cubic-bezier(.4,0,.2,1) backwards}
+
+.ask{position:absolute;translate:-50% 0;width:min(380px,calc(100vw - 32px));animation:pop 350ms cubic-bezier(.4,0,.2,1) backwards}
 .ask form{display:flex;gap:4px}
 .ask input{flex:1;min-width:0;padding:0 12px;outline:0!important}
 .ask input:focus{background:var(--press)}
 .ask input::placeholder,.pop input::placeholder{color:var(--soft);opacity:1}
 .go{width:41px;padding:0;display:grid;place-items:center;background:var(--ink);color:var(--on)}
-.bin{display:block;margin:10px auto 0;height:32px;padding:0 16px;border:0;border-radius:3px;background:var(--paper);color:inherit;font:inherit;cursor:pointer}
-.bin:hover{background:var(--press)}
+/* The item's own tags, then two rows of tags or groups that would fit */
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-bottom:10px}
+.fits{align-content:flex-start;margin:4px 0 10px;height:68px;overflow:hidden}
+.chips button,.tools2 button{height:32px;padding:0 12px;border:0;border-radius:3px;background:var(--paper);color:inherit;font:inherit;letter-spacing:-.14px;white-space:nowrap;cursor:pointer}
+.chips button span{margin-left:8px;color:var(--soft)}
+.fits button{flex:0 0 auto;max-width:200px;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
+.fits button:hover{color:var(--ink)}
+.tools2{display:flex;justify-content:center;gap:4px}
+.tools2 button{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tools2 button:last-child{flex:none}
+.chips button:hover,.tools2 button:hover{background:var(--press)}
+.tools2 [aria-pressed=true],.tools2 [aria-pressed=true]:hover{background:var(--ink);color:var(--on)}
 .foot{margin:8px 0 0;min-height:18px;text-align:center;font-size:13px;color:var(--soft)}
 .foot a,.foot button{padding:0;border:0;background:none;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .out :is(.tag,.tile,.ask,.name-tags){opacity:0;transition:opacity 150ms;animation:none}

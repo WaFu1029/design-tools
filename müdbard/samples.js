@@ -1,4 +1,4 @@
-// Sample artwork for the first board and for suggestions until live search is wired in. Everything here is
+// Sample artwork for the first board. Everything here is
 // made up and drawn on the spot, so the page ships no image files and borrows nobody's logo.
 const SANS = 'Geist, sans-serif', GROT = '"Space Grotesk", Geist, sans-serif', MONO = '"DM Mono", monospace', SERIF = 'Fraunces, serif', FAT = 'Unbounded, sans-serif';
 const FONTS = ['300 40px "Space Grotesk"', '500 40px "Space Grotesk"', '700 40px "Space Grotesk"', '400 40px "DM Mono"', '400 40px Fraunces', '600 40px Unbounded', '500 40px Geist'];
@@ -119,7 +119,7 @@ const ART = {
     circle(g, 173, 86, 17, '#0b0c0f'); line(g, '#7a828b', 2, () => g.arc(173, 86, 17, 0, 7)); circle(g, 173, 86, 6, '#e5563a');
   }, 4],
 
-  /* Not on the first board: these are what suggestions draw from. */
+  /* Not on the first board: spares, from when the focus view suggested sample pieces. */
   mellow: [360, 170, ['Wordmark', 'Rounded', 'Friendly', 'Startup'], (g, w, h) => { bg(g, w, h, '#ffb8d2'); word(g, 'mellow', w / 2, h / 2, 262, `600 $ ${FAT}`, '#6b1236', -.04); }],
   fable: [320, 190, ['Wordmark', 'Serif', 'Editorial'], (g, w, h) => { bg(g, w, h, '#20402f'); word(g, 'Fable & Sons', w / 2, h / 2, 246, `400 $ ${SERIF}`, '#e8f0d8', -.02); }],
   halfday: [340, 150, ['Wordmark', 'Grotesk', 'Minimal', 'Startup'], (g, w, h) => { bg(g, w, h, '#f0f0ee'); word(g, 'halfday', 186, 72, 196, `700 $ ${GROT}`, '#111', -.05); g.fillStyle = '#ff5a1f'; g.beginPath(); g.arc(62, 75, 20, Math.PI / 2, Math.PI * 1.5); g.fill(); }],

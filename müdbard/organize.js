@@ -206,6 +206,9 @@ export function organizer(page) {
     get inset() { return open() && innerWidth >= 720 ? panel.offsetWidth + 20 : 0; },
     reset() { on = blank(); edit = null; drawn = ''; },
     manage(name) { if (!open()) toggle(true); find.value = ''; edit = {kind: 'group', name, value: name}; draw(true); list.querySelector('.edit')?.scrollIntoView({block: 'nearest'}); },
+    /** Opens the panel with only one tag or group let through. */
+    only(kind, name) { if (!open()) toggle(true); on = blank(); find.value = ''; if (kind === 'group') on.group = name; else on.tags.add(low(name)); again(); peek(); },
+    keep: t => made.add(t),
     forget: () => made.clear(),
   };
 }

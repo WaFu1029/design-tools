@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>müdbard</title>
-<meta name="description" content="An AI moodboard. It groups and curates the inspiration you collect, and goes looking for more based on what you want.">
+<meta name="description" content="A moodboard built for organizing. Collect inspiration, tag it, group it, and find what belongs together.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="müdbard">
-<meta property="og:description" content="An AI moodboard. It groups and curates the inspiration you collect, and goes looking for more based on what you want.">
+<meta property="og:description" content="A moodboard built for organizing. Collect inspiration, tag it, group it, and find what belongs together.">
 <meta property="og:url" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/">
 <meta property="og:image" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/og.jpg">
 <meta property="og:image:width" content="1200">
@@ -42,14 +42,14 @@ at.grid = get('mudbard-grid') || 'dots'; }
   <button class="cta" id="connect" type="button">Sign in</button>
   <div class="clip">
     <div class="about" id="about">
-      <p class="intro">A moodboard with an AI beside you. It groups and curates the inspiration you collect, and goes looking for more based on what you want.</p>
+      <p class="intro">A moodboard built for organizing. Collect inspiration, tag it, group it, and find what belongs together. Claude can sort your boards with you, if you connect it.</p>
       <section>
         <h2>Collect</h2>
         <ul><li>Images</li><li>Links</li><li>Colors</li><li>Type</li><li>Notes</li><li>Screenshots</li><li>Palettes</li></ul>
       </section>
       <section>
-        <h2>Ask for</h2>
-        <ul><li>More like this</li><li>The opposite</li><li>Groups by feeling</li><li>A tighter edit</li><li>What’s missing</li><li>A palette</li><li>A name for it</li></ul>
+        <h2>Organize</h2>
+        <ul><li>Tags</li><li>Groups</li><li>Filters</li><li>Suggested tags</li><li>Similar colors</li><li>Rename and merge</li><li>Across all boards</li></ul>
       </section>
       <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><button id="myBoards" type="button">My boards</button><button id="settings" type="button">Sign in</button></p>
     </div>
@@ -98,7 +98,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
     </div>
   </div>
 </main>
-<div class="focus" id="focus" role="dialog" aria-modal="true" aria-label="More like this" tabindex="-1" hidden></div>
+<div class="focus" id="focus" role="dialog" aria-modal="true" aria-label="One thing, up close" tabindex="-1" hidden></div>
 <div class="toast" id="toast" role="status" hidden></div>
 <input id="file" type="file" accept="image/*" multiple hidden>
 
