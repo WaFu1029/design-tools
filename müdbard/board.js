@@ -1,7 +1,7 @@
 import * as store from './online/store.js';
 import {sync} from './online/sync.js';
 import {CONNECTOR, API, supabase} from './online/config.js';
-import {pull, inkOn, firstTags} from './color.js';
+import {pull, inkOn, lch, firstTags} from './color.js';
 import {firstBoard, sample} from './samples.js';
 import {follow, find, grab} from './suggest.js';
 
@@ -97,10 +97,12 @@ function fill(body, it) {
     if (!f) { f = el('iframe'); f.src = `pin.html?id=${it.pin}`; f.title = 'Pin from Pinterest'; f.tabIndex = -1; f.setAttribute('scrolling', 'no'); f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox'); body.append(f); }
     f.style.transform = `scale(${it.w / 600})`; f.style.height = it.h / it.w * 600 + 'px'; return;
   }
-  if (it.type === 'type') Object.assign(body.style, {color: it.hex, fontFamily: `"${it.font}", Geist, sans-serif`, fontSize: it.size + 'px'});
+  if (it.type === 'type') Object.assign(body.style, {color: readable(it.hex), fontFamily: `"${it.font}", Geist, sans-serif`, fontSize: it.size + 'px'});
   else Object.assign(body.style, {background: it.hex, color: inkOn(it.hex)});
   if (it.type === 'color') body.replaceChildren(el('span', 'hex', it.hex)); else body.textContent = it.text;
 }
+/** Loose text sits on the canvas itself, so black text turns light in dark mode, and the other way round. */
+function readable(hex) { const {L, C} = lch(hex); return C < .06 && (dark() ? L < .5 : L > .85) ? 'var(--ink)' : hex; }
 const looks = it => `is-${it.type}${it.flip ? ' flip' : ''}${it.gray ? ' gray' : ''}`;
 function make(it) {
   const e = el('div'), body = el('div', 'body'), grip = el('div', 'grip');
@@ -297,7 +299,7 @@ addEventListener('keydown', e => {
   else if (/^arrow/.test(k) && (sel.size || it)) {
     e.preventDefault(); if (!sel.size) sel.add(it.dataset.id); if (!e.repeat) remember(); const d = e.shiftKey ? 10 : 1;
     for (const i of board.items) if (sel.has(i.id)) { i.x += k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0; i.y += k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; } changed();
-  } else if (k === 'v') setTool('select'); else if (k === 'l') setTool('lasso'); else if (k === 'a') { e.preventDefault(); addMenu(true); }
+  } else if (k === 'v') setTool('select'); else if (k === 'l') setTool('lasso'); else if (k === 'd') setTheme(!dark()); else if (k === 'a') { e.preventDefault(); addMenu(true); }
 });
 addEventListener('keyup', e => { if (e.key === ' ') space = false; }); addEventListener('blur', () => { space = false; });
 addEventListener('paste', e => {
@@ -326,6 +328,15 @@ $('pinUrl').onkeydown = e => { if (e.key === 'Escape') { addMenu(false); $('add'
 $('addNote').onclick = () => { addMenu(false); const a = add([noteItem('')]); reveal(a); openFocus(a[0]); };
 $('addColor').onclick = () => { addMenu(false); const a = add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#2340e8'}]); reveal(a); openFocus(a[0]); };
 $('remove').onclick = remove;
+
+const dark = () => document.documentElement.dataset.theme === 'dark';
+function setTheme(on) {
+  if (on) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
+  try { localStorage.setItem('mudbard-theme', on ? 'dark' : 'light'); } catch {}
+  nameTheme(); render();
+}
+function nameTheme() { $('theme').title = (dark() ? 'Light' : 'Dark') + ' mode (D)'; $('theme').setAttribute('aria-label', (dark() ? 'Light' : 'Dark') + ' mode'); }
+$('theme').onclick = () => setTheme(!dark()); nameTheme();
 
 /* ---------- Focus view ---------- */
 let focus = null; // {it, hero, spots, ask, foot}

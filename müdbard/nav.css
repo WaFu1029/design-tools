@@ -1,9 +1,12 @@
 /* Navbar modeled on ontype.co, from measurements of the live site.
    One curve moves everything: the sheet grows downward over text that is already in place,
    while the name and the sign slide out to the sheet's 16px margin. Nothing fades in. */
-:root{--paper:#f4f4f4;--ink:#111;--mute:#8c8c8c;--move:350ms cubic-bezier(.4,0,.2,1)}
+:root{--paper:#f4f4f4;--ink:#111;--mute:#8c8c8c;--soft:#5f5f5f;--on:#fff;--ground:#fafafa;--move:350ms cubic-bezier(.4,0,.2,1)}
+html{color-scheme:light}
+/* Dark mode swaps the same few colors, so black tiles turn light. The choice is set in index.html before anything draws. */
+html[data-theme=dark]{color-scheme:dark;--paper:#242424;--ink:#f1f1f1;--mute:#8f8f8f;--soft:#a6a6a6;--on:#141414;--ground:#151515}
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:var(--ink);font:400 14px/18.2px Geist,sans-serif}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 14px/18.2px Geist,sans-serif}
 
 .nav{position:fixed;z-index:10;top:20px;left:50%;width:min(600px,95vw);height:32px;translate:-50% 0;-webkit-tap-highlight-color:transparent}
 .nav button{font:inherit;color:inherit;border:0;cursor:pointer}
@@ -20,7 +23,7 @@ body{margin:0;background:#fff;color:var(--ink);font:400 14px/18.2px Geist,sans-s
 .logo,.cta{position:absolute;z-index:2;top:1px;height:30px;border-radius:3px;display:grid;place-items:center}
 .logo{left:0;width:41px;background:var(--paper);color:var(--ink)}
 .logo svg{overflow:visible} /* its height is a fraction of a pixel; keep the circles round */
-.nav .cta{right:0;width:118px;padding:0;background:var(--ink);color:#fff}
+.nav .cta{right:0;width:118px;padding:0;background:var(--ink);color:var(--on)}
 .nav.open :is(.logo,.cta){visibility:hidden}
 
 .nav .top{position:absolute;z-index:1;top:1px;left:45px;right:122px;height:30px;padding:0 10px;border-radius:3px;background:var(--paper);display:flex;align-items:center;justify-content:space-between;transition:top var(--move),left var(--move),right var(--move),height var(--move),padding var(--move)}
@@ -39,7 +42,7 @@ body{margin:0;background:#fff;color:var(--ink);font:400 14px/18.2px Geist,sans-s
 
 /* Warren wants these in the menu. Google's sign-in check needs them on this page, so keep them as plain links in the HTML. */
 .legal{display:flex;gap:16px}
-.legal :is(a,button){padding:0;background:none;color:#6b6b6b;letter-spacing:-.14px;text-decoration:none}
+.legal :is(a,button){padding:0;background:none;color:var(--soft);letter-spacing:-.14px;text-decoration:none}
 .legal :is(a,button):hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .legal :is(a,button):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 

@@ -1,4 +1,4 @@
-// Image and logo search for the page itself, no Claude needed. Both calls need someone signed in.
+// Image and logo search for the page itself, no Claude needed. All of it needs someone signed in.
 import {CONNECTOR, KEY} from './config.js';
 
 async function ask(db, what, body) {
@@ -18,3 +18,6 @@ export async function grab(db, url) {
   const r = await ask(db, 'grab', {url}), page = r.headers.get('x-page');
   return {blob: await r.blob(), page: page ? decodeURI(page) : ''};
 }
+
+/** The number of the pin behind a link, short pin.it links included. */
+export const pinOf = async (db, url) => (await (await ask(db, 'pin', {url})).json()).pin;
