@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Connect to müdbard</title>
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#fff;color:#111;font:400 16px/1.55 Geist,sans-serif}
+main{width:min(440px,100%)}
+h1{margin:0 0 12px;font-size:28px;line-height:1.15;font-weight:500;letter-spacing:-.03em;overflow-wrap:anywhere}
+p,ul{margin:0 0 12px;text-wrap:pretty;overflow-wrap:anywhere}
+ul{padding-left:1.2em}
+li{margin-bottom:6px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.btn{font:500 14px Geist,sans-serif;min-height:40px;padding:0 16px;border-radius:20px;border:0;background:#f0f0f0;color:#111;cursor:pointer}
+.btn:hover{background:#e4e4e4}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.pri{background:#111;color:#fff;order:-1}
+.btn.pri:hover{background:#333}
+footer{margin-top:32px;font-size:14px;color:#6b6b6b}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:2px solid #111;outline-offset:2px}
+</style>
+</head>
+<body>
+<main id="card" aria-live="polite">
+  <h1 id="title">Connecting to müdbard…</h1>
+  <div id="what"></div>
+  <div class="acts" id="acts"></div>
+  <footer><a href="privacy.html" target="_blank" rel="noopener">Privacy</a> and <a href="terms.html" target="_blank" rel="noopener">terms</a></footer>
+</main>
+<script type="module" src="online/connect.js"></script>
+</body>
+</html>
