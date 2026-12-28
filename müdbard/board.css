@@ -122,6 +122,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .panel .go2{background:var(--ink);color:var(--on)}.panel .go2:hover{background:var(--lit)}
 .panel .tools button,.panel .near button{flex:1;padding:0 6px;background:var(--paper)}
 .panel :is(.tools,.near) button:hover{background:var(--field)}
+.panel .tools{flex-wrap:wrap}.lists .byai{background:var(--press);border-radius:3px;padding:4px}.lists .byai p{padding:6px 6px 10px;color:inherit}
 .near{display:flex;flex-wrap:wrap;gap:4px}
 .found{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .found p{flex:1;margin:0;padding:0 10px}

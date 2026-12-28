@@ -4,9 +4,10 @@ import {CONNECTOR, API, supabase} from './online/config.js';
 import {pull, inkOn, lch, family, HUES} from './color.js';
 import {firstBoard, sample} from './samples.js';
 import {related, ideas, looksOf, crowded} from './related.js';
-import {MAX, areas, within, touch, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
+import {MAX, areas, within, touch, hasTag, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
 import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
+import {judge, asked} from './everywhere.js';
 import {MOST, placesOf, arrange, matches, fingerprint, settle, adopt, refit, cleanConfig} from './configs.js';
 import {configurator} from './configure.js';
 import {picker} from './picker.js';
@@ -38,8 +39,9 @@ function flush() { if (saveT) { clearTimeout(saveT); saveT = 0; persist(board); 
 const snap = () => JSON.stringify(board.items);
 /** The board's configurations and which one it is in. They are replaced, never changed, so a step can just hold on to them. */
 const setup = () => ({configs: board.configs || [], config: board.config || null});
-/** Each step back is the board's items as text, its configurations, plus `also`: tags it changed on other boards. */
-function remember(before = snap(), also = []) { delete board.sample; past.push({items: before, also, ...setup()}); if (past.length > 100) past.shift(); future = []; }
+/** Each step back is the board's items as text, its configurations, plus `also`: tags it changed on other boards,
+    and `ask`: the tags new things got by themselves, if it changed those. */
+function remember(before = snap(), also = [], ask) { delete board.sample; past.push({items: before, also, ask, ...setup()}); if (past.length > 100) past.shift(); future = []; }
 function changed() { save(); render(); }
 /** Sets tags on other boards, and returns what puts them back. */
 function elsewhere(list) {
@@ -51,7 +53,7 @@ function elsewhere(list) {
   }
   return back;
 }
-function travel(from, to) { if (!from.length || focus) return; const s = from.pop(); to.push({items: snap(), also: elsewhere(s.also), ...setup()}); board.items = JSON.parse(s.items); board.configs = s.configs; board.config = s.config; takeIn(board); for (const id of sel) if (!byId(id)) sel.delete(id); hideToast(); changed(); }
+function travel(from, to) { if (!from.length || focus) return; const s = from.pop(); to.push({items: snap(), also: elsewhere(s.also), ask: s.ask && asked.list, ...setup()}); if (s.ask) asked.list = s.ask; board.items = JSON.parse(s.items); board.configs = s.configs; board.config = s.config; takeIn(board); for (const id of sel) if (!byId(id)) sel.delete(id); hideToast(); changed(); }
 const undo = () => travel(past, future), redo = () => travel(future, past);
 /** Folds a change that isn't the person's own into the undo history, so undoing never takes it back. */
 function fold(b, put, del = []) {
@@ -80,24 +82,38 @@ async function digest(blob) {
   const g = t.getContext('2d', {willReadFrequently: true}); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, 56, 56);
   const px = g.getImageData(0, 0, 56, 56).data;
   let clear = false; for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { clear = true; break; }
-  const out = await new Promise(r => c.toBlob(r, clear ? 'image/webp' : 'image/jpeg', .88)); // Safari makes a PNG instead of WebP
-  return {blob: out, r: c.width / c.height, pal: pull(px), sure: looksOf({pal: pull(px, 16)}).sure}; // small strong colors blur away in the short palette
+  const fine = pull(px, 16), out = await new Promise(r => c.toBlob(r, clear ? 'image/webp' : 'image/jpeg', .88)); // Safari makes a PNG instead of WebP
+  return {blob: out, r: c.width / c.height, pal: pull(px), fine, sure: looksOf({pal: fine}).sure}; // small strong colors blur away in the short palette
 }
+/** A stored picture's colors in detail, read from the picture itself, since the palette kept with it is too short to show small areas. */
+const tints = new Map();
+function tintsOf(i) {
+  if (i.type === 'color') return [{hex: i.hex, w: 1}]; if (i.type !== 'image') return null;
+  if (!tints.has(i.src)) tints.set(i.src, (async () => {
+    const url = await urlFor(i.src); if (!url) throw 0;
+    const img = new Image(), c = el('canvas'); img.src = url; await img.decode(); c.width = c.height = 56;
+    const g = c.getContext('2d', {willReadFrequently: true}); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, 56, 56); return pull(g.getImageData(0, 0, 56, 56).data, 16);
+  })().catch(() => { tints.delete(i.src); return null; }));
+  return tints.get(i.src);
+}
+/** Gives a new thing the tags someone asked to have on everything they fit. */
+const alsoAsked = (it, pal) => setTags(it, [...it.tags || [], ...asked.fitting(pal)]);
 /** `known` tags it with what its colors plainly say. The less certain tags are only offered, in the focus view and the Tag menu. */
 async function keepImage(blob, wide = 280, known = true) {
   const d = await digest(blob), f = {id: uid(), blob: d.blob, at: Date.now()};
   await store.put('blobs', f); blobs.set(f.id, f.blob); urls.set(f.id, Promise.resolve(URL.createObjectURL(f.blob)));
-  return setTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal, named: true}, known ? d.sure : []);
+  const it = setTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal, named: true}, known ? d.sure : []);
+  return known ? alsoAsked(it, d.fine) : it;
 }
 /** Images an AI app added arrive as plain files. Pulls their colors, and lightens the heavy ones for next time. */
 async function finishImages(b) {
   for (const it of b.items.filter(i => i.type === 'image' && !i.pal)) try {
     if (!await urlFor(it.src)) continue;
-    const old = blobs.get(it.src), {blob, r, pal} = await digest(old);
+    const old = blobs.get(it.src), {blob, r, pal, fine} = await digest(old);
     if (old.size > 6e5 && old.type !== 'image/gif' && blob.size < old.size * .8) { await store.put('blobs', {id: it.src, blob, at: Date.now()}); blobs.set(it.src, blob); cloud?.replace(it.src, blob).catch(() => {}); }
     const now = b.items.find(i => i.id === it.id); if (!now || now.pal) continue;
     if (Math.abs(r / now.r - 1) > .02 && Math.abs(now.w / now.h / now.r - 1) < .02) { now.h = Math.round(now.w / r); eachSetup(b, l => l.map(c => refit(c, now))); } // turned by its camera data
-    now.r = r; now.pal = pal; fold(b, [now]); nameColors(b); if (b === board) render();
+    now.r = r; now.pal = pal; alsoAsked(now, fine); fold(b, [now]); nameColors(b); if (b === board) render();
     persist(b); cloud?.push();
   } catch { /* An image that can't be read stays as it is. */ }
 }
@@ -235,7 +251,7 @@ async function addFiles(files, at) {
   if (bad) toast(`${countOf(bad, 'file')} couldn’t be opened as an image.`);
 }
 /** A swatch's tags follow its color: what the old one said comes off, what the new one says goes on, and the person's own stay. */
-const swatch = (it, hex) => { const old = it.hex ? looksOf(it).sure : []; it.hex = hex; it.named = true; return setTags(it, [...looksOf(it).sure, ...(it.tags || []).filter(t => !old.includes(t))]); };
+const swatch = (it, hex) => { const says = () => [...looksOf(it).sure, ...asked.fitting([{hex: it.hex, w: 1}])], old = it.hex ? says() : []; it.hex = hex; it.named = true; return setTags(it, [...says(), ...(it.tags || []).filter(t => !old.includes(t))]); };
 /** Swatches and pictures from an AI app, or from before colors were named, get the names of their colors once. `named` marks them, so a name taken off after that stays off. */
 function nameColors(b) {
   const list = b.items.filter(i => !i.named && (i.type === 'color' || i.type === 'image' && i.pal)); if (!list.length) return;
@@ -510,15 +526,36 @@ const org = organizer({
   toast: (...a) => toast(...a), close: () => drawer(''), open: b => { hideToast(); show(b); },
   changed: (kept = true) => kept ? changed() : render(),
   change(run) { remember(); run(board); changed(); },
-  /** Changes tags on every board as one undo step. `edit` takes a tag list and returns the new one. Returns how many things changed. */
-  retag(edit) {
+  /** Changes tags on every board as one undo step. `edit` takes a tag list and returns the new one. `was` is what `asked` held, if that changed too.
+      Returns how many things changed. */
+  retag(edit, was) {
     const before = snap(), same = (a, b) => a.length === b.length && a.every((t, n) => t === b[n]); let n = 0; const others = [];
     for (const b of boards) {
       const hits = b.items.filter(i => i.tags).map(i => [i.id, edit(i.tags), i]).filter(([, t, i]) => !same(t, i.tags)); if (!hits.length) continue;
       n += hits.length; if (b === board) hits.forEach(([, t, i]) => setTags(i, t)); else others.push({board: b.id, tags: hits.map(([id, t]) => [id, t])});
     }
-    if (n) remember(before, elsewhere(others)); return n;
+    if (n) remember(before, elsewhere(others), was); return n;
   },
+  /** Adds a tag to everything on every board that it's true of, as one undo step, and to new things from then on.
+      Things that already have it are left alone. Returns {n, on, full, blind}: how many got it, on how many boards, and how many were full or can't be looked at. */
+  async everywhere(tag, by, was, busy) {
+    const test = judge(by), all = boards.flatMap(b => b.items.filter(i => !i.head && !hasTag(i, tag)).map(i => ({b: b.id, id: i.id, i}))), hits = new Set(); let blind = 0, full = 0, n = 0, done = 0;
+    for (const {i, id} of all) {
+      if (i.type === 'image' || i.type === 'color') { const pal = await tintsOf(i); if (!pal) blind++; else if (test(pal)) hits.add(id); }
+      else if (i.type === 'pin' || i.type === 'figma') blind++;
+      busy?.(++done, all.length);
+    }
+    // Looking takes a moment, so what is on the boards by now is what counts.
+    const before = snap(), others = [], on = new Set();
+    for (const b of boards) {
+      const add = b.items.filter(i => hits.has(i.id) && !hasTag(i, tag)), room = add.filter(i => (i.tags?.length || 0) < MAX); full += add.length - room.length;
+      if (!room.length) continue; n += room.length; on.add(b.id);
+      if (b === board) for (const i of room) setTags(i, [...i.tags || [], tag]); else others.push({board: b.id, tags: room.map(i => [i.id, [...i.tags || [], tag]])});
+    }
+    remember(before, elsewhere(others), was); if (focus && !focus.edited) focus.before = snap(); changed();
+    return {n, on: on.size, full, blind};
+  },
+  signedIn: () => !!user, connect: () => openDialog(),
   look: (items, all) => { if (all ? !items.every(inView) : items.length && !items.some(inView)) all ? fit() : fit(0, items); },
 });
 /** Whether an item's middle can be seen, clear of the bars and the organizer. */
@@ -905,7 +942,7 @@ async function signedIn(client, who, fresh) {
     async drop(id) { const b = boards.find(x => x.id === id); await forget(id); if (b && live) toast(`“${b.name}” was deleted on another device.`); },
     took(b, {put, del}, z) {
       let fresh = 0;
-      for (const n of put) { const i = b.items.find(x => x.id === n.id); if (i) { for (const k of Object.keys(i)) if (!(k in n)) delete i[k]; Object.assign(i, n); } else { b.items.push(n); fresh++; } }
+      for (const n of put) { const i = b.items.find(x => x.id === n.id); if (i) { for (const k of Object.keys(i)) if (!(k in n)) delete i[k]; Object.assign(i, n); } else { if (live && n.type === 'color') alsoAsked(n, [{hex: n.hex, w: 1}]); b.items.push(n); fresh++; } }
       if (b === board && focus && del.includes(focus.it.id)) closeFocus();
       b.items = b.items.filter(i => !del.includes(i.id)).map((i, n) => [z(i.id), n, i]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
       const fitted = takeIn(b); listBoards(); if (b !== board) { if (fitted) cloud?.push(); return void persist(b); }

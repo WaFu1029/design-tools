@@ -2,6 +2,7 @@
 // that tag or group whatever is selected.
 import {MAX, low, tidyGroup, hasTag, tagsOn, groupsOn, swapTag, join, leave, renameGroup, ungroup, tidy} from './groups.js';
 import {looksOf} from './related.js';
+import {judge, asked, request} from './everywhere.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -18,14 +19,14 @@ const made = {
 };
 
 /**
- * page: {board(), boards(), sel, uid, spot, cleanTags, setTags, changed(), change(run), retag(edit), toast, undo, open(board), look(items, all), center(), close(which)}
+ * page: {board(), boards(), sel, uid, spot, cleanTags, setTags, changed(), change(run), retag(edit, was), everywhere(tag, by, was, busy), signedIn(), connect(), toast, undo, open(board), look(items, all), center(), close(which)}
  * look moves the view when none of the items can be seen, or with `all`, when any of them can't.
  * change runs an edit of this board as one undo step, and retag does the same for tags on every board.
  */
 export function organizer(page) {
   const panel = $('panel'), find = $('findTag'), list = $('lists');
   const blank = () => ({tags: new Set(), none: false, group: null, any: false}); // group: null is any, '' is things in no group
-  let on = blank(), edit = null, drawn = '';
+  let on = blank(), edit = null, drawn = '', ask = ''; // ask: the tag an AI app is needed for
   const items = () => page.board().items, open = () => !panel.hidden;
   const active = () => on.tags.size > 0 || on.none || on.group !== null;
   /** Whether the filter lets an item through. A heading shows with any of its things. */
@@ -45,13 +46,34 @@ export function organizer(page) {
   function renameTag(from, name) {
     const to = page.cleanTags([name])[0]; if (!to || to === from) return;
     const there = low(to) !== low(from) && allTags().some(t => low(t.name) === low(to));
-    const n = page.retag(tags => swapTag(tags, from, to)); made.swap(from, to);
+    const was = asked.list; asked.move(from, to, there); const n = page.retag(tags => swapTag(tags, from, to), was); made.swap(from, to);
     if (on.tags.delete(low(from))) on.tags.add(low(to));
     page.changed(); page.toast(there ? `“${from}” merged into “${to}” on ${things(n)}.` : `“${from}” is now “${to}”.`, n ? undoable : null);
   }
   function deleteTag(name) {
-    const n = page.retag(tags => swapTag(tags, name)); made.swap(name); on.tags.delete(low(name));
+    const was = asked.list; asked.drop(name); const n = page.retag(tags => swapTag(tags, name), was); made.swap(name); on.tags.delete(low(name));
     page.changed(); page.toast(n ? `“${name}” taken off ${things(n)}.` : `“${name}” deleted.`, n ? undoable : null);
+  }
+  /** Puts a tag on everything it fits, on every board. The page judges colors itself. Anything else takes an AI app that can look. */
+  let looking = false;
+  async function everywhere(name) {
+    const by = asked.of(name)?.by || name; if (!judge(by)) { ask = name; draw(true); list.querySelector('.byai button')?.focus(); return; }
+    if (looking) return; looking = true;
+    const was = asked.list; let told = performance.now();
+    try {
+      asked.add(name, by); made.add(name);
+      const {n, on, full, blind} = await page.everywhere(name, by, was, (k, all) => { if (performance.now() - told > 600) { told = performance.now(); page.toast(`Looking for “${name}”: ${k} of ${all}.`); } });
+      page.toast([n ? `“${name}” added to ${things(n)}${on > 1 ? ` on ${on} boards` : ''}. New things that fit get it too.` : `Nothing else fits “${name}”. New things that do will get it.`,
+        full && `${things(full)} already had ${MAX} tags.`, blind && `${things(blind)} couldn’t be looked at.`].filter(Boolean).join(' '), undoable);
+    } finally { looking = false; draw(true); }
+  }
+  /** What to do for a tag the page can't judge: a request to paste into an AI app. */
+  function asking() {
+    const box = el('div', 'byai'), tools = el('div', 'tools'), end = () => { ask = ''; draw(true); find.focus(); }, name = ask;
+    box.append(el('p', '', page.signedIn() ? `Müdbard can only judge colors by itself. For “${name}”, an AI app you’ve connected can look at every picture. Copy this request and paste it there.` : `Müdbard can only judge colors by itself. For “${name}”, sign in and connect an AI app you use. It can look at every picture and tag the ones that fit.`));
+    if (page.signedIn()) tools.append(btn('', 'Copy request', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(request(name)); b.textContent = 'Copied'; } catch { page.toast('The request couldn’t be copied. Allow clipboard access, then try again.'); } }), btn('', 'Connect AI', page.connect));
+    else tools.append(btn('', 'Sign in', page.connect));
+    tools.append(btn('', 'Close', end)); box.append(tools); box.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); end(); } }; return box;
   }
   const sameGroup = name => [...groupsOn(items()).keys()].find(g => low(g) === low(name)) || name;
   function putIn(name, ids = page.sel, more = '') {
@@ -111,7 +133,11 @@ export function organizer(page) {
     if (kind === 'group') tools.append(
       btn('', 'Line up', () => { page.change(b => { b.items = tidy(b.items, name); }); page.toast(`“${name}” lined up.`, undoable); }),
       btn('', 'Ungroup', () => { edit = null; if (on.group === name) on.group = null; page.change(b => { b.items = ungroup(b.items, name); }); page.toast(`“${name}” ungrouped. Its things are still on the board.`, undoable); }));
-    else tools.append(btn('', 'Delete tag', () => { edit = null; deleteTag(name); }));
+    else {
+      const all = btn('', 'Find more', () => { edit = null; everywhere(name); }); all.title = `Add “${name}” to everything it fits, on every board`; tools.append(all);
+      if (asked.of(name)) { const b = btn('', 'Stop adding', () => { asked.drop(name); edit = null; draw(true); page.toast(`New things won’t get “${name}” by themselves.`); }); b.title = `New things that fit get “${name}” by themselves`; tools.append(b); }
+    }
+    if (kind === 'tag') tools.append(btn('', 'Delete tag', () => { edit = null; deleteTag(name); }));
     tools.append(btn('', 'Cancel', stop));
     li.append(form, near, tools); return li;
   }
@@ -124,14 +150,17 @@ export function organizer(page) {
     if (edit && !(edit.kind === 'tag' ? tags : groups).some(x => x.name === edit.name)) edit = null;
     const all = items().filter(i => !i.head), bare = all.filter(i => !i.tags?.length).length, loose = all.filter(i => !i.group).length, hits = count(), q = low(find.value.trim());
     if (on.none && !bare) on.none = false; if (on.group === '' && !loose) on.group = null;
-    const key = JSON.stringify([tags.map(t => [t.name, t.n, t.on?.id]), groups.map(g => [g.name, g.n]), bare, loose, all.length, hits, [...on.tags], on.none, on.group, on.any, edit?.kind, edit?.name, q, page.sel.size]);
+    const key = JSON.stringify([tags.map(t => [t.name, t.n, t.on?.id]), groups.map(g => [g.name, g.n]), bare, loose, all.length, hits, [...on.tags], on.none, on.group, on.any, edit?.kind, edit?.name, q, page.sel.size, ask, ask && page.signedIn()]);
     if (key === drawn && !force) return; drawn = key;
     const at = list.contains(document.activeElement) ? document.activeElement.dataset.k : null, caret = at === 'edit' ? document.activeElement.selectionStart : 0, top = list.scrollTop, parts = [];
     const match = x => !q || low(x.name).includes(q), section = (title, rows) => { const s = el('section'), u = el('ul'); u.append(...rows); s.append(el('h2', '', title), u); parts.push(s); };
+    if (ask) parts.push(asking());
     if (q) {
       const v = find.value.trim(), t = page.cleanTags([v])[0], g = tidyGroup(v), make = [], n = items().filter(i => page.sel.has(i.id) && !i.head).length;
       const mk = (text, run) => { const li = el('li'); li.append(btn('pickable', text, () => { find.value = ''; run(); draw(true); find.focus(); })); make.push(li); };
       if (t && !tags.some(x => low(x.name) === low(t))) mk(`New tag “${t}”`, () => { made.add(t); });
+      const known = t && tags.find(x => low(x.name) === low(t))?.name || t;
+      if (t) mk(judge(asked.of(known)?.by || known) ? `Add “${known}” to everything it fits` : `Find what fits “${known}” with AI`, () => { made.add(known); everywhere(known); });
       if (g && !groups.some(x => low(x.name) === low(g))) mk(n ? `Group ${things(n)} as “${g}”` : `New group “${g}”`, () => newGroup(g));
       if (make.length) { const u = el('ul'); u.append(...make); parts.push(u); }
     }
@@ -147,7 +176,7 @@ export function organizer(page) {
     $('groupFound').hidden = !on.tags.size; $('groupFound').disabled = !hits;
     $('match').hidden = on.tags.size < 2; for (const b of $('match').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.value === 'any') === on.any);
   }
-  find.oninput = () => draw();
+  find.oninput = () => { ask = ''; draw(); };
   find.onkeydown = e => { if (e.key === 'Escape') { if (find.value) { find.value = ''; draw(); } else { toggle(false); $('organize').focus(); } } else if (e.key === 'Enter') { e.preventDefault(); if (find.value.trim()) list.querySelector('.pickable')?.click(); } };
   $('match').onclick = e => { if (e.target.value) { on.any = e.target.value === 'any'; again(); } };
   $('selectFound').onclick = () => { const s = items().filter(i => !i.head && passes(i)); page.sel.clear(); s.forEach(i => page.sel.add(i.id)); clear(); };
@@ -161,7 +190,7 @@ export function organizer(page) {
   const clear = () => { if (!active()) return false; on = blank(); again(); return true; };
   $('clearFound').onclick = () => { clear(); find.focus(); };
   function toggle(to = !open()) {
-    panel.hidden = !to; $('organize').setAttribute('aria-pressed', to); edit = null; find.value = ''; if (!to) clear(); drawn = ''; draw();
+    panel.hidden = !to; $('organize').setAttribute('aria-pressed', to); edit = null; ask = ''; find.value = ''; if (!to) clear(); drawn = ''; draw();
     try { localStorage.setItem('mudbard-organize', to ? 1 : ''); } catch {}
   }
   $('organize').onclick = () => { page.close(); toggle(); if (open() && matchMedia('(hover:hover)').matches) find.focus(); };
@@ -217,11 +246,11 @@ export function organizer(page) {
     draw, shown, menu, toggle, clear,
     /** The part of the screen the panel covers on the left. */
     get inset() { return open() && innerWidth >= 720 ? panel.offsetWidth + 20 : 0; },
-    reset() { on = blank(); edit = null; drawn = ''; },
+    reset() { on = blank(); edit = null; ask = ''; drawn = ''; },
     manage(name) { if (!open()) toggle(true); find.value = ''; edit = {kind: 'group', name, value: name}; draw(true); list.querySelector('.edit')?.scrollIntoView({block: 'nearest'}); },
     /** Opens the panel with only one tag or group let through. */
     only(kind, name) { if (!open()) toggle(true); on = blank(); find.value = ''; if (kind === 'group') on.group = name; else on.tags.add(low(name)); again(); peek(); },
     keep: t => made.add(t),
-    forget: () => made.clear(),
+    forget: () => { made.clear(); asked.clear(); },
   };
 }
