@@ -5,6 +5,10 @@
 html,body{margin:0}
 body{background:var(--gray-bg-1);color:var(--ink);font:13px/1.45 var(--font-sans);letter-spacing:var(--tracking);overflow-x:clip}
 .top a{color:inherit;text-decoration:none}
+.top{position:relative}
+.legal{position:absolute;left:max(2vw,16px);bottom:var(--gap);margin:0;display:flex;gap:14px}
+.top .legal a{color:var(--mute)}
+.top .legal a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
 
 /* The ü is drawn as a u with two live dots. */
 .uu{position:relative;display:inline-block}
