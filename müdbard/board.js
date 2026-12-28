@@ -292,7 +292,7 @@ const fingers = new Map(); let act = null, tool = 'select', space = false;
 function setTool(t) { tool = t; canvas.classList.toggle('lasso', t === 'lasso'); for (const id of ['select', 'lasso']) $(id).setAttribute('aria-pressed', id === t); addMenu(false); }
 function stopAct(undoIt) {
   if (act?.moved && undoIt && act.before) { board.items = JSON.parse(act.before); render(); }
-  const had = act?.areas; act = null; guide(); if (had && undoIt) render(); $('loop').hidden = true; canvas.classList.remove('pan');
+  const had = act?.areas; act = null; guide(); if (had && undoIt) render(); $('loop').toggleAttribute('hidden', true); canvas.classList.remove('pan');
 }
 const span = () => { const [a, b] = [...fingers.values()]; return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1}; };
 canvas.addEventListener('pointerdown', e => {
@@ -334,7 +334,7 @@ canvas.addEventListener('pointermove', e => {
     if (!free) { const f = clamp(Math.max(w / act.w, h / act.h), 40 / Math.min(act.w, act.h), 2e4 / Math.max(act.w, act.h)); i.w = Math.round(act.w * f); i.h = Math.round(act.h * f); if (act.size) i.size = clamp(act.size * f, 4, 2000); }
     else { i.w = clamp(Math.round(w), 60, 2e4); i.h = clamp(Math.round(h), 40, 2e4); }
     if (act.near) guide(guides(holding([i], new Set()), act.near, true)); render();
-  } else if (act.k === 'lasso') { act.pts.push([e.clientX, e.clientY]); $('loop').hidden = false; $('loop').firstElementChild.setAttribute('d', 'M' + act.pts.map(p => p.join(' ')).join('L') + 'Z'); }
+  } else if (act.k === 'lasso') { act.pts.push([e.clientX, e.clientY]); $('loop').toggleAttribute('hidden', false); $('loop').firstElementChild.setAttribute('d', 'M' + act.pts.map(p => p.join(' ')).join('L') + 'Z'); }
 });
 /* Snapping. Hold Cmd or Ctrl to place things freely. */
 const loose = e => e.metaKey || e.ctrlKey;
@@ -432,6 +432,7 @@ addEventListener('keydown', e => {
     e.preventDefault(); if (!sel.size) sel.add(it.dataset.id); if (!e.repeat) remember(); const d = e.shiftKey ? 10 : 1;
     for (const i of board.items) if (sel.has(i.id)) { i.x += k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0; i.y += k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; } changed();
   } else if (k === 'v') setTool('select'); else if (k === 'l') setTool('lasso'); else if (k === 'a') { e.preventDefault(); addMenu(true); }
+  else if (k === 'f' && !e.repeat) { e.preventDefault(); fullScreen(!isFull()); }
   else if (k === 'o') { e.preventDefault(); $('organize').click(); }
   else if (k === 'c') { e.preventDefault(); $('config').click(); }
   else if ((k === 't' || k === 'g') && !$('picked').hidden) { e.preventDefault(); const id = k === 't' ? 'tag' : 'group'; if (!$(id).hidden) $(id).click(); }
@@ -558,6 +559,17 @@ const conf = configurator({
 const dark = () => document.documentElement.dataset.theme === 'dark';
 const OS = matchMedia('(prefers-color-scheme:dark)'), kept = (k, or) => { try { return localStorage.getItem(k) || or; } catch { return or; } };
 /** Theme and background: remembered here, and set before the first paint by the script in index.html. */
+/* Full screen. Older Safari has its own names for this, and iPhones can't do it, so there the choice is hidden. */
+const root = document.documentElement, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+async function fullScreen(on) {
+  if (on === isFull() || $('full').hidden) return;
+  try { await (on ? (root.requestFullscreen || root.webkitRequestFullscreen).call(root) : (document.exitFullscreen || document.webkitExitFullscreen).call(document)); }
+  catch { toast('This browser didn’t allow full screen.'); }
+}
+const showFull = () => { for (const b of $('full').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.value === 'on') === isFull()); };
+$('full').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled); showFull();
+$('full').onclick = e => { const b = e.target.closest('button'); if (b) fullScreen(b.value === 'on'); };
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, showFull);
 const chosen = {theme: kept('mudbard-theme', 'system'), grid: kept('mudbard-grid', 'dots'), step: 50};
 { const s = kept('mudbard-step', ''), n = {fine: 80, coarse: 15}[s] ?? parseFloat(s); if (n >= 0 && n <= 100) chosen.step = n; } // 0 is 60px apart, 100 is 8px
 function drawLook() {

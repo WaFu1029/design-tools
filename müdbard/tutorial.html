@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tutorial · Müdbard</title>
+<meta name="description" content="How to use Müdbard, step by step: collect things, tag them, group them, and sort them with your AI app.">
+<script>
+// The theme picked on the board, set before anything draws.
+{ let t; try { t = localStorage.getItem('mudbard-theme'); } catch {}
+if (t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme:dark)').matches)) document.documentElement.dataset.theme = 'dark'; }
+</script>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap">
+<link rel="stylesheet" href="nav.css">
+<link rel="stylesheet" href="tutorial.css">
+</head>
+<body>
+<header class="side">
+  <div class="head">
+    <a class="logo2" href="./" aria-label="Back to your board"><svg width="22" viewBox="0 0 162 62" fill="currentColor" aria-hidden="true"><circle cx="31" cy="31" r="31"/><circle cx="131" cy="31" r="31"/><path d="M31 24.5h100v13H31z"/></svg></a>
+    <a class="back" href="./">Back to the board</a>
+    <button id="contents" type="button" aria-expanded="false" aria-controls="toc">Contents</button>
+  </div>
+  <nav id="toc" aria-label="Tutorial"><h2>Start</h2><ul><li><a href="#quickstart">Quickstart</a></li><li><a href="#toolbar">The toolbar</a></li><li><a href="#move">Move around</a></li></ul><h2>Collect</h2><ul><li><a href="#add">Add things</a></li><li><a href="#colors">Pick colors</a></li><li><a href="#snap">Line things up</a></li></ul><h2>Organize</h2><ul><li><a href="#select">Select several</a></li><li><a href="#tags">Tags</a></li><li><a href="#groups">Groups</a></li><li><a href="#filter">Filter</a></li><li><a href="#open">Look closer</a></li><li><a href="#configurations">Configurations</a></li></ul><h2>Your boards</h2><ul><li><a href="#boards">Boards</a></li><li><a href="#look">Look</a></li><li><a href="#signin">Save online</a></li></ul><h2>AI</h2><ul><li><a href="#connect">Connect your AI app</a></li><li><a href="#ask">Ask your AI</a></li></ul><h2>Look it up</h2><ul><li><a href="#keys">Keyboard shortcuts</a></li><li><a href="#limits">Limits</a></li><li><a href="#fixes">When something goes wrong</a></li></ul></nav>
+</header>
+<main>
+<div class="top-of">
+  <h1>Tutorial</h1>
+  <p>Everything Müdbard does, in the order you’ll need it. Read it from the top, or jump to a part. Click any picture to enlarge it.</p>
+</div>
+<section id="quickstart">
+<div class="say">
+  <h2><a href="#quickstart">Quickstart</a></h2>
+  <p>Müdbard is a board you fill with things you like, then sort until they make sense together. You don’t need an account. Open it and a sample board is waiting, ready to mess with.</p>
+  <ol class="steps"><li><b>Start a board.</b> Press + at the top, choose My boards, type a name and press Create.</li><li><b>Put things on it.</b> Drag pictures in from your computer, or copy one anywhere and paste it.</li><li><b>Tag them.</b> Click a picture and type a word that describes it, like Friendly or Loud.</li><li><b>Group them.</b> Hold Shift and click a few things, then choose Group and give it a name.</li><li><b>Keep them.</b> Sign in with Google, and your boards are on every device you use.</li></ol>
+  <p class="tip">Nothing here is easy to break. <kbd>⌘</kbd> <kbd>Z</kbd> takes back almost anything, up to 100 steps.</p>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The sample board, with tagged pictures on a dotted canvas"><img class="on-light" src="tutorial/board-light.webp" width="1120" height="720" alt="The sample board, with tagged pictures on a dotted canvas" loading="lazy"><img class="on-dark" src="tutorial/board-dark.webp" width="1120" height="720" alt="The sample board, with tagged pictures on a dotted canvas" loading="lazy"></button>
+    <figcaption>The sample board. The bar at the top has your boards and the menu. The bar at the bottom has the tools.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="toolbar">
+<div class="say">
+  <h2><a href="#toolbar">The toolbar</a></h2>
+  <p>Six buttons at the bottom do nearly everything. Most have a key too, so you can skip the button once you know it.</p>
+  <table class=""><thead><tr><th scope="col">Button</th><th scope="col">Key</th><th scope="col">What it does</th></tr></thead><tbody>
+    <tr><th scope="row"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 3l13 6-5.6 2L9 16.6z"/></svg></span>Select</th><td><kbd>V</kbd></td><td>Move, resize and open things. This is the normal tool.</td></tr>
+    <tr><th scope="row"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="15" height="15" rx="2.5"/><path d="M10 6.5v7M6.5 10h7"/></svg></span>Add</th><td><kbd>A</kbd></td><td>Add pictures, links, notes and colors.</td></tr>
+    <tr><th scope="row"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M6.2 13.2C3.9 12.3 2.5 10.7 2.5 8.8 2.5 5.6 5.9 3 10 3s7.5 2.6 7.5 5.8-3.4 5.8-7.5 5.800c-.8 0-1.5-.1-2.2-.2"/><circle cx="6.6" cy="13.9" r="1.7"/><path d="M6.3 15.600c.1 1-.5 1.7-1.8 2"/></svg></span>Lasso</th><td><kbd>L</kbd></td><td>Draw around several things to select them.</td></tr>
+    <tr><th scope="row"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2.500 9.500v-5a2 2 0 0 1 2-2h5l7.600 7.600a1.500 1.500 0 0 1 0 2.100l-4.900 4.900a1.500 1.500 0 0 1-2.100 0z"/><circle cx="6.500" cy="6.500" r="1"/></svg></span>Organize</th><td><kbd>O</kbd></td><td>List every tag and group, and filter by them.</td></tr>
+    <tr><th scope="row"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2.500l7.500 4L10 10.500l-7.500-4zM2.500 10l7.500 4 7.500-4M2.500 13.500l7.500 4 7.500-4"/></svg></span>Configurations</th><td><kbd>C</kbd></td><td>Save an arrangement and switch between them.</td></tr>
+    <tr><th scope="row"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 6.5h8M15.5 6.5H17M3 13.5h1.5M9 13.5h8"/><circle cx="13.2" cy="6.5" r="2.2"/><circle cx="6.8" cy="13.5" r="2.2"/></svg></span>View</th><td></td><td>Light or dark, and the pattern behind the board.</td></tr>
+  </tbody></table>
+  <p>When something is selected, three more buttons appear beside the toolbar: Tag, Group and Delete.</p>
+</div>
+<div class="show">
+  <figure class="tile anatomy"><div class="stage"><div class="card"><span class="mark" style="--x:0%;--y:-13px">1</span><span class="mark" style="--x:50%;--y:50%">2</span><span class="mark" style="--x:100%;--y:100%">3</span><span class="lab">[Mascot, Rounded, Friendly, Robotics]</span><canvas data-art="pip"></canvas><i class="grip"></i></div></div><figcaption><b>1</b> Its tags. <b>2</b> The thing itself: drag to move it, click to open it. <b>3</b> The handle: drag to resize it.</figcaption></figure>
+</div>
+</section>
+<section id="move">
+<div class="say">
+  <h2><a href="#move">Move around</a></h2>
+  <p>The board has no edges. Slide it around and zoom like you would a map.</p>
+  <table class=""><thead><tr><th scope="col">To</th><th scope="col">Mouse or trackpad</th><th scope="col">Phone or tablet</th></tr></thead><tbody>
+    <tr><th scope="row">Slide the board</th><td>Scroll, or drag an empty spot</td><td>Drag an empty spot</td></tr>
+    <tr><th scope="row">Zoom</th><td>Pinch, or hold <kbd>⌘</kbd> and scroll</td><td>Pinch</td></tr>
+    <tr><th scope="row">See everything</th><td><kbd>⌘</kbd> <kbd>0</kbd></td><td>Pinch out</td></tr>
+    <tr><th scope="row">Move a thing</th><td>Drag it</td><td>Drag it</td></tr>
+    <tr><th scope="row">Open a thing</th><td>Click it</td><td>Tap it</td></tr>
+  </tbody></table>
+  <p class="tip">On Windows, use <kbd>Ctrl</kbd> wherever you see <kbd>⌘</kbd>.</p>
+</div>
+<div class="show">
+  <div class="phones"><figure class="tile tile phone">
+    <button class="big" type="button" aria-label="Enlarge: Müdbard on a phone"><img class="on-light" src="tutorial/phone-light.webp" width="390" height="780" alt="Müdbard on a phone" loading="lazy"><img class="on-dark" src="tutorial/phone-dark.webp" width="390" height="780" alt="Müdbard on a phone" loading="lazy"></button>
+  </figure><figure class="tile tile phone">
+    <button class="big" type="button" aria-label="Enlarge: The organizer on a phone"><img class="on-light" src="tutorial/phonetags-light.webp" width="390" height="780" alt="The organizer on a phone" loading="lazy"><img class="on-dark" src="tutorial/phonetags-dark.webp" width="390" height="780" alt="The organizer on a phone" loading="lazy"></button>
+  </figure></div>
+  <p class="cap">On a phone, the same tools sit at the bottom, and the organizer slides up over the board.</p>
+</div>
+</section>
+<section id="add">
+<div class="say">
+  <h2><a href="#add">Add things</a></h2>
+  <p class="where"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="15" height="15" rx="2.5"/><path d="M10 6.5v7M6.5 10h7"/></svg></span><b>Add</b><span>opens the menu</span><kbd>A</kbd></p>
+  <p>You can also skip the menu. Paste or drop almost anything onto the board, and Müdbard works out what it is.</p>
+  <table class=""><thead><tr><th scope="col">Paste or drop</th><th scope="col">You get</th></tr></thead><tbody>
+    <tr><th scope="row">Pictures and screenshots</th><td>The picture, with its main colors already tagged.</td></tr>
+    <tr><th scope="row">A link to a picture or page</th><td>The picture, or the page’s main picture. Many sites only allow this once you’re signed in.</td></tr>
+    <tr><th scope="row">A Pinterest pin link</th><td>The pin itself, shown by Pinterest.</td></tr>
+    <tr><th scope="row">A Figma link</th><td>The live frame. The file has to be open to anyone with the link.</td></tr>
+    <tr><th scope="row">A color code, like <code>#213de8</code></th><td>A color swatch.</td></tr>
+    <tr><th scope="row">Any other text</th><td>A yellow note.</td></tr>
+  </tbody></table>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The Add menu, open above the toolbar"><img class="on-light" src="tutorial/add-light.webp" width="600" height="340" alt="The Add menu, open above the toolbar" loading="lazy"><img class="on-dark" src="tutorial/add-dark.webp" width="600" height="340" alt="The Add menu, open above the toolbar" loading="lazy"></button>
+    <figcaption>The Add menu. Images from your device lets you pick many files at once.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="colors">
+<div class="say">
+  <h2><a href="#colors">Pick colors</a></h2>
+  <p class="where"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="15" height="15" rx="2.5"/><path d="M10 6.5v7M6.5 10h7"/></svg></span><b>Add, then Color</b><span>puts a swatch on the board</span><kbd>A</kbd></p>
+  <p>Click a swatch to open it, then click its color to change it. Drag in the square, slide the rainbow, or type the exact code.</p>
+  <table class=""><thead><tr><th scope="col">Part</th><th scope="col">What it’s for</th></tr></thead><tbody>
+    <tr><th scope="row">Square</th><td>How strong and how bright the color is.</td></tr>
+    <tr><th scope="row">Rainbow</th><td>Which color it is.</td></tr>
+    <tr><th scope="row">Eyedropper</th><td>Take a color from anywhere on your screen, in browsers that allow it.</td></tr>
+    <tr><th scope="row">Hex, RGB, HSL</th><td>Three ways to write the same color. Use whichever you were given.</td></tr>
+  </tbody></table>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: A blue swatch opened, with the color picker beside it"><img class="on-light" src="tutorial/color-light.webp" width="960" height="640" alt="A blue swatch opened, with the color picker beside it" loading="lazy"><img class="on-dark" src="tutorial/color-dark.webp" width="960" height="640" alt="A blue swatch opened, with the color picker beside it" loading="lazy"></button>
+    <figcaption>A swatch, opened. Its color tags follow along as you change it.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="snap">
+<div class="say">
+  <h2><a href="#snap">Line things up</a></h2>
+  <p>Things snap into place as you drag. Blue lines show edges and centers that match, and blue strips show an even gap to the neighbor.</p>
+  <table class=""><thead><tr><th scope="col">To</th><th scope="col">Do this</th></tr></thead><tbody>
+    <tr><th scope="row">Place freely</th><td>Hold <kbd>⌘</kbd> while dragging.</td></tr>
+    <tr><th scope="row">Nudge a little</th><td>Select it, then press an arrow key. Add <kbd>Shift</kbd> for bigger steps.</td></tr>
+    <tr><th scope="row">Resize</th><td>Drag the small square in its corner. Pictures keep their shape.</td></tr>
+  </tbody></table>
+  <p>Try it on the small board here: drag a tile next to another one.</p>
+</div>
+<div class="show">
+  <figure class="tile try" id="trySnap"><div class="mini"></div><figcaption>Try it. These tiles snap the same way the real board does.</figcaption></figure>
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: A red picture being dragged, with blue lines showing what it lines up with"><img class="on-light" src="tutorial/snap-light.webp" width="960" height="640" alt="A red picture being dragged, with blue lines showing what it lines up with" loading="lazy"><img class="on-dark" src="tutorial/snap-dark.webp" width="960" height="640" alt="A red picture being dragged, with blue lines showing what it lines up with" loading="lazy"></button>
+    <figcaption>The same thing on a real board.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="select">
+<div class="say">
+  <h2><a href="#select">Select several</a></h2>
+  <p class="where"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M6.2 13.2C3.9 12.3 2.5 10.7 2.5 8.8 2.5 5.6 5.9 3 10 3s7.5 2.6 7.5 5.8-3.4 5.8-7.5 5.800c-.8 0-1.5-.1-2.2-.2"/><circle cx="6.6" cy="13.9" r="1.7"/><path d="M6.3 15.600c.1 1-.5 1.7-1.8 2"/></svg></span><b>Lasso</b><span>then draw around things</span><kbd>L</kbd></p>
+  <p>Tagging, grouping, moving and deleting all work on many things at once. Select them first.</p>
+  <table class=""><thead><tr><th scope="col">To</th><th scope="col">Do this</th></tr></thead><tbody>
+    <tr><th scope="row">Pick one by one</th><td>Hold <kbd>Shift</kbd> and click each one. Click again to drop it.</td></tr>
+    <tr><th scope="row">Pick an area</th><td>Use the lasso. Hold <kbd>Shift</kbd> to add to what you have.</td></tr>
+    <tr><th scope="row">Pick everything</th><td><kbd>⌘</kbd> <kbd>A</kbd></td></tr>
+    <tr><th scope="row">Pick a whole group</th><td>Click its name.</td></tr>
+    <tr><th scope="row">Let go</th><td><kbd>Esc</kbd>, or click an empty spot.</td></tr>
+  </tbody></table>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: A dashed loop being drawn around the pictures in the Marks group"><img class="on-light" src="tutorial/lasso-light.webp" width="960" height="640" alt="A dashed loop being drawn around the pictures in the Marks group" loading="lazy"><img class="on-dark" src="tutorial/lasso-dark.webp" width="960" height="640" alt="A dashed loop being drawn around the pictures in the Marks group" loading="lazy"></button>
+    <figcaption>Drawing a loop. You don’t need to be neat, or to close it.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="tags">
+<div class="say">
+  <h2><a href="#tags">Tags</a></h2>
+  <p class="where"><b>Tag</b><span>with something selected</span><kbd>T</kbd></p>
+  <p>A tag is a word about a thing: what it is, how it looks, how it feels. Tags show in brackets above each thing, and the same tag works on all your boards.</p>
+  <p>New pictures get tags for their colors right away. The rest is up to you.</p>
+  <table class=""><thead><tr><th scope="col">Detail</th><th scope="col">How it works</th></tr></thead><tbody>
+    <tr><th scope="row">Add</th><td>Select things, press <kbd>T</kbd>, then type a tag or pick one. It goes on everything selected.</td></tr>
+    <tr><th scope="row">Take off</th><td>Pick a tag that’s already on. In the open view, click the × beside it.</td></tr>
+    <tr><th scope="row">How many</th><td>Up to 20 on each thing.</td></tr>
+    <tr><th scope="row">How long</th><td>Up to 24 letters. Capitals are fixed for you.</td></tr>
+    <tr><th scope="row">On some</th><td>Only some of the things you selected have this tag. Pick it to add it to the rest.</td></tr>
+  </tbody></table>
+  <p class="tip">Tag what you’d search for later. “Friendly” finds more than “Logo 3”.</p>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: Three pictures selected, with the Tag menu open"><img class="on-light" src="tutorial/tag-light.webp" width="960" height="640" alt="Three pictures selected, with the Tag menu open" loading="lazy"><img class="on-dark" src="tutorial/tag-dark.webp" width="960" height="640" alt="Three pictures selected, with the Tag menu open" loading="lazy"></button>
+    <figcaption>Three things selected. Robotics is black because all three have it. Friendly is on some of them.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="groups">
+<div class="say">
+  <h2><a href="#groups">Groups</a></h2>
+  <p class="where"><b>Group</b><span>with something selected</span><kbd>G</kbd></p>
+  <p>A group is a place on the board with a name. Tags describe things, and groups put them together. A thing can have many tags, but it’s in one group at a time.</p>
+  <table class=""><thead><tr><th scope="col">To</th><th scope="col">Do this</th></tr></thead><tbody>
+    <tr><th scope="row">Make one</th><td>Select things, press <kbd>G</kbd> and type a name.</td></tr>
+    <tr><th scope="row">Add to one</th><td>Drag a thing onto the group. The area gets darker when it will land.</td></tr>
+    <tr><th scope="row">Take out</th><td>Drag it clear of the group.</td></tr>
+    <tr><th scope="row">Move it all</th><td>Drag the group’s name.</td></tr>
+    <tr><th scope="row">Tidy it</th><td>Click the group’s name, then choose Line up.</td></tr>
+    <tr><th scope="row">Break it up</th><td>Click the name, then choose Ungroup. The things stay on the board.</td></tr>
+  </tbody></table>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: A board sorted into five groups: Characters, Marks, Type, Places and Color"><img class="on-light" src="tutorial/groups-light.webp" width="1120" height="720" alt="A board sorted into five groups: Characters, Marks, Type, Places and Color" loading="lazy"><img class="on-dark" src="tutorial/groups-dark.webp" width="1120" height="720" alt="A board sorted into five groups: Characters, Marks, Type, Places and Color" loading="lazy"></button>
+    <figcaption>One board, five groups.</figcaption>
+  </figure>
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The Marks group in the organizer, with Rename, Line up, Ungroup and Cancel"><img class="on-light" src="tutorial/manage-light.webp" width="560" height="380" alt="The Marks group in the organizer, with Rename, Line up, Ungroup and Cancel" loading="lazy"><img class="on-dark" src="tutorial/manage-dark.webp" width="560" height="380" alt="The Marks group in the organizer, with Rename, Line up, Ungroup and Cancel" loading="lazy"></button>
+    <figcaption>Click a group’s name, or the … beside it, to change it.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="filter">
+<div class="say">
+  <h2><a href="#filter">Filter</a></h2>
+  <p class="where"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M2.500 9.500v-5a2 2 0 0 1 2-2h5l7.600 7.600a1.500 1.500 0 0 1 0 2.100l-4.900 4.900a1.500 1.500 0 0 1-2.100 0z"/><circle cx="6.500" cy="6.500" r="1"/></svg></span><b>Organize</b><span>opens the list</span><kbd>O</kbd></p>
+  <p>The organizer lists every tag and group with how many things each has. Click one, and everything else fades.</p>
+  <table class=""><thead><tr><th scope="col">Part</th><th scope="col">What it does</th></tr></thead><tbody>
+    <tr><th scope="row">Has all</th><td>Shows things with every tag you picked.</td></tr>
+    <tr><th scope="row">Has any</th><td>Shows things with at least one of them.</td></tr>
+    <tr><th scope="row">Select</th><td>Selects what’s showing, so you can tag, group or move it.</td></tr>
+    <tr><th scope="row">Make a group</th><td>Moves what’s showing into a new group, named after the tags. Things already in another group move too.</td></tr>
+    <tr><th scope="row">…</th><td>Renames a tag or deletes it, on every board. Give it another tag’s name to merge the two.</td></tr>
+    <tr><th scope="row">Find field</th><td>Type to shorten the list, or to make a new tag or group.</td></tr>
+  </tbody></table>
+</div>
+<div class="show">
+  <figure class="tile try" id="tryFilter"><div class="pickrow"></div><div class="wall"></div><p class="count" role="status"></p><figcaption>Try it. Pick a tag or two, then switch between Has all and Has any.</figcaption></figure>
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The organizer open with the tags Friendly and Robotics picked. Only matching pictures stay bright"><img class="on-light" src="tutorial/filter-light.webp" width="1120" height="720" alt="The organizer open with the tags Friendly and Robotics picked. Only matching pictures stay bright" loading="lazy"><img class="on-dark" src="tutorial/filter-dark.webp" width="1120" height="720" alt="The organizer open with the tags Friendly and Robotics picked. Only matching pictures stay bright" loading="lazy"></button>
+    <figcaption>The same thing on a real board.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="open">
+<div class="say">
+  <h2><a href="#open">Look closer</a></h2>
+  <p>Click anything to open it. Around it are your own things that have something in common: the same tag, the same group, or similar colors.</p>
+  <table class=""><thead><tr><th scope="col">Part</th><th scope="col">What it does</th></tr></thead><tbody>
+    <tr><th scope="row">Words around it</th><td>Point at one to fan out what matches. Click a picture to jump to it, even on another board.</td></tr>
+    <tr><th scope="row">Number beside a word</th><td>Shows all of them on the board.</td></tr>
+    <tr><th scope="row">Tags below</th><td>Click one to take it off, or type to add another.</td></tr>
+    <tr><th scope="row">Gray suggestions</th><td>Tags that would likely fit. Click one to add it.</td></tr>
+    <tr><th scope="row">Group</th><td>Moves it to another group, or a new one.</td></tr>
+  </tbody></table>
+  <p>Press <kbd>Esc</kbd> or click beside it to go back.</p>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: A robot logo opened, with matching pictures fanned out beside it"><img class="on-light" src="tutorial/close-light.webp" width="1120" height="720" alt="A robot logo opened, with matching pictures fanned out beside it" loading="lazy"><img class="on-dark" src="tutorial/close-dark.webp" width="1120" height="720" alt="A robot logo opened, with matching pictures fanned out beside it" loading="lazy"></button>
+    <figcaption>A robot logo, opened. Everything else tagged Friendly fans out beside it.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="configurations">
+<div class="say">
+  <h2><a href="#configurations">Configurations</a></h2>
+  <p class="where"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M10 2.500l7.500 4L10 10.500l-7.500-4zM2.500 10l7.500 4 7.500-4M2.500 13.500l7.500 4 7.500-4"/></svg></span><b>Configurations</b><span>opens the list</span><kbd>C</kbd></p>
+  <p>A configuration saves where everything sits, so you can try another arrangement without losing this one. Sort by color for yourself, then by story for a client, and switch between them.</p>
+  <table class=""><thead><tr><th scope="col">When you move something</th><th scope="col">What happens</th></tr></thead><tbody>
+    <tr><th scope="row">Reset</th><td>Everything glides back to how it was saved.</td></tr>
+    <tr><th scope="row">Update</th><td>The saved arrangement becomes how it looks now.</td></tr>
+    <tr><th scope="row">Save as new</th><td>Keeps both, under two names.</td></tr>
+    <tr><th scope="row">×</th><td>Closes the bar and leaves things as they are.</td></tr>
+  </tbody></table>
+  <p>Positions, sizes and groups are saved. The things and their tags are shared, so a new picture shows up in all of them. A board can have 20.</p>
+</div>
+<div class="show">
+  <figure class="tile try" id="tryConfig"><div class="pickrow"></div><div class="mini"></div><div class="bar" hidden></div><figcaption>Try it. Switch between the two, then drag a tile and see what the bar offers.</figcaption></figure>
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: A bar under the menu says Pitch order has changed, with Reset, Update and Save as new"><img class="on-light" src="tutorial/changed-light.webp" width="720" height="260" alt="A bar under the menu says Pitch order has changed, with Reset, Update and Save as new" loading="lazy"><img class="on-dark" src="tutorial/changed-dark.webp" width="720" height="260" alt="A bar under the menu says Pitch order has changed, with Reset, Update and Save as new" loading="lazy"></button>
+    <figcaption>The bar on a real board. It appears by itself.</figcaption>
+  </figure>
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The Configurations menu with three saved arrangements"><img class="on-light" src="tutorial/configs-light.webp" width="600" height="340" alt="The Configurations menu with three saved arrangements" loading="lazy"><img class="on-dark" src="tutorial/configs-dark.webp" width="600" height="340" alt="The Configurations menu with three saved arrangements" loading="lazy"></button>
+    <figcaption>Pick a name to switch.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="boards">
+<div class="say">
+  <h2><a href="#boards">Boards</a></h2>
+  <p class="where"><b>+, then My boards</b><span>at the top of the page</span></p>
+  <p>Make a board for each project, or one big one. Tags are shared between them, so things on one board can turn up beside things on another.</p>
+  <table class=""><thead><tr><th scope="col">To</th><th scope="col">Do this</th></tr></thead><tbody>
+    <tr><th scope="row">Start one</th><td>Type a name and press Create.</td></tr>
+    <tr><th scope="row">Switch</th><td>Click its name.</td></tr>
+    <tr><th scope="row">Rename</th><td>Click the pencil.</td></tr>
+    <tr><th scope="row">Delete</th><td>Click the bin, then confirm. This can’t be undone.</td></tr>
+  </tbody></table>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: My boards, listing three boards"><img class="on-light" src="tutorial/boards-light.webp" width="560" height="431" alt="My boards, listing three boards" loading="lazy"><img class="on-dark" src="tutorial/boards-dark.webp" width="560" height="431" alt="My boards, listing three boards" loading="lazy"></button>
+    <figcaption>My boards.</figcaption>
+  </figure>
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The menu, open at the top of the page"><img class="on-light" src="tutorial/menu-light.webp" width="680" height="470" alt="The menu, open at the top of the page" loading="lazy"><img class="on-dark" src="tutorial/menu-dark.webp" width="680" height="470" alt="The menu, open at the top of the page" loading="lazy"></button>
+    <figcaption>The menu, with My boards at the bottom.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="look">
+<div class="say">
+  <h2><a href="#look">Look</a></h2>
+  <p class="where"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 6.5h8M15.5 6.5H17M3 13.5h1.5M9 13.5h8"/><circle cx="13.2" cy="6.5" r="2.2"/><circle cx="6.8" cy="13.5" r="2.2"/></svg></span><b>View</b><span>opens the settings</span></p>
+  <p>Choose light, dark, or System to follow your device. Behind the board you can have dots, a grid, lines or nothing, and the slider sets how close together they are.</p>
+  <p>This tutorial follows the theme you pick there.</p>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The View menu open over a board with a grid behind it"><img class="on-light" src="tutorial/look-light.webp" width="960" height="640" alt="The View menu open over a board with a grid behind it" loading="lazy"><img class="on-dark" src="tutorial/look-dark.webp" width="960" height="640" alt="The View menu open over a board with a grid behind it" loading="lazy"></button>
+    <figcaption>The View menu, with the grid on.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="signin">
+<div class="say">
+  <h2><a href="#signin">Save online</a></h2>
+  <p class="where"><b>Sign in</b><span>at the top right</span></p>
+  <p>Without an account, your boards are saved in this browser only. Clearing its data deletes them.</p>
+  <p>Sign in with Google and they’re saved online. You can open them on any device, and keep working without a connection. Changes are sent when you’re back.</p>
+  <p>Only you can see your boards. The <a href="privacy.html">privacy policy</a> says what is kept and where.</p>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The sign-in window, with a Continue with Google button"><img class="on-light" src="tutorial/signin-light.webp" width="680" height="369" alt="The sign-in window, with a Continue with Google button" loading="lazy"><img class="on-dark" src="tutorial/signin-dark.webp" width="680" height="369" alt="The sign-in window, with a Continue with Google button" loading="lazy"></button>
+    <figcaption>You only need a Google account.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="connect">
+<div class="say">
+  <h2><a href="#connect">Connect your AI app</a></h2>
+  <p>The AI app you already use, such as Claude, ChatGPT or Grok, can work on your boards with you. It looks at your pictures, tags and sorts them, and finds new ones. It runs on your own plan with that app, and there’s nothing to install.</p>
+  <ol class="steps"><li><b>Sign in to Müdbard,</b> then press Connect AI at the top right.</li><li><b>Copy the address.</b> Every app takes the same one.</li><li><b>Pick your app</b> and follow its steps. They’re here too.</li><li><b>Press Allow</b> when Müdbard asks if the app may use your boards.</li></ol>
+  <div class="tile appbox"><div class="pickrow" id="apps" role="group" aria-label="Your AI app"></div><div id="howto" aria-live="polite"></div><div class="addr"><code id="address"></code><button id="copyAddress" type="button">Copy</button></div></div>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The Connect AI window, with the address to copy and a row of AI apps"><img class="on-light" src="tutorial/connect-light.webp" width="680" height="743" alt="The Connect AI window, with the address to copy and a row of AI apps" loading="lazy"><img class="on-dark" src="tutorial/connect-dark.webp" width="680" height="743" alt="The Connect AI window, with the address to copy and a row of AI apps" loading="lazy"></button>
+    <figcaption>Steps 1 to 3. The address is the same for everyone. What an app can see depends on who signs in.</figcaption>
+  </figure>
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: A page asking to connect Claude to Müdbard, with an Allow button"><img class="on-light" src="tutorial/allow-light.webp" width="640" height="560" alt="A page asking to connect Claude to Müdbard, with an Allow button" loading="lazy"><img class="on-dark" src="tutorial/allow-dark.webp" width="640" height="560" alt="A page asking to connect Claude to Müdbard, with an Allow button" loading="lazy"></button>
+    <figcaption>Step 4, here with Claude. Check that you know the address it sends you back to.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="ask">
+<div class="say">
+  <h2><a href="#ask">Ask your AI</a></h2>
+  <p>Talk to it like you would to a person. Say which board, what you’re after, and what to leave out. Copy one of these to start.</p>
+  <ul class="asks"><li><span>Look at my Robot café board and sort it into groups.</span><button type="button" data-copy="Look at my Robot café board and sort it into groups.">Copy</button></li><li><span>Tag everything on my newest board by shape and mood.</span><button type="button" data-copy="Tag everything on my newest board by shape and mood.">Copy</button></li><li><span>Find 12 photos of foggy concrete stairwells and add them to a new board.</span><button type="button" data-copy="Find 12 photos of foggy concrete stairwells and add them to a new board.">Copy</button></li><li><span>Add the logos of five music apps to my board, in a group called Music.</span><button type="button" data-copy="Add the logos of five music apps to my board, in a group called Music.">Copy</button></li><li><span>What do the things on my board have in common? What’s missing?</span><button type="button" data-copy="What do the things on my board have in common? What’s missing?">Copy</button></li></ul>
+  <table class=""><thead><tr><th scope="col">It can</th><th scope="col">Good to know</th></tr></thead><tbody>
+    <tr><th scope="row">Look at a board</th><td>It sees pictures, colors and notes. It can’t see inside Pinterest pins or Figma frames.</td></tr>
+    <tr><th scope="row">Find photos</th><td>From Pixabay, and other free libraries as a backup.</td></tr>
+    <tr><th scope="row">Find logos</th><td>By company name. Many companies are missing.</td></tr>
+    <tr><th scope="row">Tag things</th><td>The tags it gives replace the ones that were there.</td></tr>
+    <tr><th scope="row">Sort into groups</th><td>This moves everything on the board. Save a configuration first if you like it as it is.</td></tr>
+    <tr><th scope="row">Remove things</th><td>For good. Ask it to check with you first.</td></tr>
+  </tbody></table>
+</div>
+<div class="show">
+  <figure class="tile chat" aria-label="Example of a chat with an AI app"><div class="me">Look at my Robot café board and sort it into groups.</div><ul class="did"><li>Looked at Robot café</li><li>Sorted 20 things into 5 groups</li></ul><div class="it"><p>Done. I made five groups: Characters for the robots, Marks for the simple symbols, Type for the lettering, Places for the landscapes, and Color for the swatches and your note.</p><p>The note asks for friendly robots, so I put Pip first. The gray robot arm fits it least. Should I take it off?</p></div><figcaption>A mockup of a chat. The real words will differ.</figcaption></figure>
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: The board after sorting, with five named groups"><img class="on-light" src="tutorial/groups-light.webp" width="1120" height="720" alt="The board after sorting, with five named groups" loading="lazy"><img class="on-dark" src="tutorial/groups-dark.webp" width="1120" height="720" alt="The board after sorting, with five named groups" loading="lazy"></button>
+    <figcaption>What the board looks like afterwards.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="keys">
+<div class="say">
+  <h2><a href="#keys">Keyboard shortcuts</a></h2>
+  <p>Hold <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd> on Windows.</p>
+</div>
+<div class="show">
+  <table class="tile keys"><thead><tr><th scope="col">Key</th><th scope="col">What it does</th></tr></thead><tbody>
+    <tr><th scope="row"><kbd>V</kbd></th><td>Select</td></tr>
+    <tr><th scope="row"><kbd>A</kbd></th><td>Add</td></tr>
+    <tr><th scope="row"><kbd>L</kbd></th><td>Lasso</td></tr>
+    <tr><th scope="row"><kbd>O</kbd></th><td>Organize</td></tr>
+    <tr><th scope="row"><kbd>C</kbd></th><td>Configurations</td></tr>
+    <tr><th scope="row"><kbd>T</kbd></th><td>Tag what’s selected</td></tr>
+    <tr><th scope="row"><kbd>G</kbd></th><td>Group what’s selected</td></tr>
+    <tr><th scope="row"><kbd>Delete</kbd></th><td>Delete what’s selected</td></tr>
+    <tr><th scope="row"><kbd>Enter</kbd></th><td>Open the thing you’ve tabbed to</td></tr>
+    <tr><th scope="row"><kbd>Esc</kbd></th><td>Close, or let go</td></tr>
+    <tr><th scope="row"><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></th><td>Nudge. Add <kbd>Shift</kbd> for bigger steps</td></tr>
+    <tr><th scope="row"><kbd>Space</kbd></th><td>Hold and drag to slide the board</td></tr>
+    <tr><th scope="row"><kbd>⌘</kbd> <kbd>Z</kbd></th><td>Undo</td></tr>
+    <tr><th scope="row"><kbd>⌘</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></th><td>Redo</td></tr>
+    <tr><th scope="row"><kbd>⌘</kbd> <kbd>A</kbd></th><td>Select everything</td></tr>
+    <tr><th scope="row"><kbd>⌘</kbd> <kbd>V</kbd></th><td>Paste onto the board</td></tr>
+    <tr><th scope="row"><kbd>⌘</kbd> <kbd>0</kbd></th><td>See everything</td></tr>
+    <tr><th scope="row"><kbd>⌘</kbd> <kbd>+</kbd> <kbd>⌘</kbd> <kbd>−</kbd></th><td>Zoom in and out</td></tr>
+  </tbody></table>
+</div>
+</section>
+<section id="limits">
+<div class="say">
+  <h2><a href="#limits">Limits</a></h2>
+  <p>Most people never meet these. They’re here so nothing surprises you.</p>
+</div>
+<div class="show">
+  <table class="tile"><thead><tr><th scope="col">What</th><th scope="col">How much</th></tr></thead><tbody>
+    <tr><th scope="row">Tags on a thing</th><td>20</td></tr>
+    <tr><th scope="row">Letters in a tag</th><td>24</td></tr>
+    <tr><th scope="row">Groups a thing can be in</th><td>1</td></tr>
+    <tr><th scope="row">Letters in a group’s name</th><td>60</td></tr>
+    <tr><th scope="row">Configurations on a board</th><td>20</td></tr>
+    <tr><th scope="row">Letters in a note</th><td>5,000</td></tr>
+    <tr><th scope="row">Undo</th><td>100 steps, until you switch boards or close the page</td></tr>
+    <tr><th scope="row">Picture size</th><td>Shrunk to 1,600 pixels on the longest side</td></tr>
+  </tbody></table>
+</div>
+</section>
+<section id="fixes">
+<div class="say">
+  <h2><a href="#fixes">When something goes wrong</a></h2>
+  <p>Müdbard tells you in a small message at the bottom. Here’s what the common ones mean and what to do.</p>
+</div>
+<div class="show">
+  <table class="tile fixes"><thead><tr><th scope="col">It says</th><th scope="col">Do this</th></tr></thead><tbody>
+    <tr><th scope="row">That site won’t share its picture with this page.</th><td>Sign in and try again, or save the picture and drop the file on the board.</td></tr>
+    <tr><th scope="row">Pinterest doesn’t let other sites copy its pictures.</th><td>Right-click the picture on Pinterest, choose Copy image, and paste it.</td></tr>
+    <tr><th scope="row">Only Figma can read a plain copy.</th><td>In Figma, right-click the frame, choose Copy as PNG or Copy link to selection, then paste.</td></tr>
+    <tr><th scope="row">A thing can have up to 20 tags.</th><td>Take one off first.</td></tr>
+    <tr><th scope="row">This browser isn’t saving boards.</th><td>You may be in a private window. Open a normal one, or sign in.</td></tr>
+    <tr><th scope="row">Your online boards can’t be reached right now.</th><td>Keep going. Your changes are sent once you’re back online.</td></tr>
+  </tbody></table>
+  <p class="cap">Stuck on something else? Email <a href="mailto:warren.jc.fu@gmail.com">warren.jc.fu@gmail.com</a>.</p>
+</div>
+</section>
+</main>
+<dialog id="zoom" aria-label="Picture, enlarged"><button type="button" aria-label="Close">×</button><img alt=""></dialog>
+<script type="module" src="tutorial.js"></script>
+</body>
+</html>

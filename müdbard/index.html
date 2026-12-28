@@ -51,7 +51,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
         <h2>Organize</h2>
         <ul><li>Tags</li><li>Groups</li><li>Filters</li><li>Suggested tags</li><li>Similar colors</li><li>Configurations</li><li>Across all boards</li></ul>
       </section>
-      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><button id="myBoards" type="button">My boards</button><button id="settings" type="button">Sign in</button></p>
+      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a><a id="tutorial" href="tutorial.html">Tutorial</a><button id="myBoards" type="button">My boards</button><button id="settings" type="button">Sign in</button></p>
     </div>
   </div>
 </nav>
@@ -97,6 +97,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
       <div class="pick" id="themes" role="group" aria-label="Theme"><p>Theme</p><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button><button type="button" value="system">System</button></div>
       <div class="pick" id="grids" role="group" aria-label="Background"><p>Background</p><button type="button" value="dots">Dots</button><button type="button" value="grid">Grid</button><button type="button" value="lines">Lines</button><button type="button" value="none">None</button></div>
       <div class="pick" id="steps"><p id="stepName">Resolution</p><input id="step" type="range" min="0" max="100" aria-labelledby="stepName"></div>
+      <div class="pick" id="full" role="group" aria-label="Full screen"><p>Full screen</p><button type="button" value="off" title="F">Off</button><button type="button" value="on" title="F">On</button></div>
     </div>
     <div class="pop" id="addPop" hidden>
       <button id="addImage" type="button">Images from your device</button>

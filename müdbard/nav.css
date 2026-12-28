@@ -43,9 +43,11 @@ body{margin:0;background:var(--ground);color:var(--ink);font:400 14px/18.2px Gei
 
 /* Warren wants these in the menu. Google's sign-in check needs them on this page, so keep them as plain links in the HTML. */
 .legal{display:flex;flex-wrap:wrap;gap:6px 16px}
-#myBoards{margin-left:auto}
+#tutorial{margin-left:auto}
 .legal :is(a,button){padding:0;background:none;color:var(--soft);letter-spacing:-.14px;text-decoration:none}
 .legal :is(a,button):hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .legal :is(a,button):focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
 @media(prefers-reduced-motion:reduce){.nav *,.nav{transition:none!important}}
+/* On a phone the bottom row breaks in two: the legal pages, then the rest. */
+@media(max-width:430px){.legal::after{content:"";flex:0 0 100%;order:1}#tutorial,#myBoards,#settings{order:2}#tutorial{margin-left:0}}
