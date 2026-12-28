@@ -7,7 +7,7 @@ let here = null, due = 0;
 const asked = () => parts.find(s => '#' + s.id === location.hash && s.getBoundingClientRect().top >= 0);
 function follow() {
   due = 0; const end = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
-  const now = links.get((end ? asked() || parts.at(-1) : parts.findLast(s => s.getBoundingClientRect().top < innerHeight * .3))?.id); if (now === here) return;
+  const now = links.get((end ? asked() || parts.at(-1) : parts.findLast(s => s.getBoundingClientRect().top < innerHeight * .3) || parts[0]).id); if (now === here) return;
   here?.removeAttribute('aria-current'); here = now; if (!now) return;
   now.setAttribute('aria-current', 'location');
   const a = now.getBoundingClientRect(), b = toc.getBoundingClientRect(); if (a.top < b.top || a.bottom > b.bottom) toc.scrollTop += a.top - b.top - b.height / 2;
