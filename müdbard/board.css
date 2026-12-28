@@ -77,6 +77,52 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .pop form button{background:var(--ink);color:var(--on)}.pop form button:hover{background:var(--lit)}
 :is(.box,.pop,.focus,.toast,.dlg) :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
+/* Groups on the board: a quiet area behind their things, deeper where a drag would land */
+.ground{position:absolute;left:0;top:0;z-index:-1;border-radius:3px;background:color-mix(in srgb,var(--ink) 5%,transparent);transition:background-color 150ms,opacity 200ms;pointer-events:none}
+.ground.over{background:color-mix(in srgb,var(--ink) 14%,transparent)}
+.item{transition:opacity 200ms}
+.item.dim{opacity:var(--faint);pointer-events:none}.ground.dim{opacity:.3}
+
+/* Organizer */
+.panel{position:fixed;z-index:3;left:10px;top:62px;width:260px;max-height:calc(100% - 72px);padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--paper);border-radius:3px;transition:opacity var(--move);animation:unroll var(--move)}
+@keyframes unroll{from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
+.focusing .panel{opacity:0;pointer-events:none}
+.panel :is(button,input),.choose>input{font:inherit;color:inherit;letter-spacing:-.14px;border:0;border-radius:3px}
+.panel input{width:100%;min-width:0;height:32px;padding:0 10px;background:var(--field);flex:none;outline:0!important}
+.panel input::placeholder{color:var(--soft);opacity:1}
+.panel button{height:32px;padding:0 10px;background:none;cursor:pointer;white-space:nowrap}
+.panel button:hover{background:var(--press)}
+.panel button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+.panel :focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.panel button[aria-pressed=true]:focus-visible{outline-color:var(--mute)}
+.lists{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;align-content:start}
+.lists:empty{display:none}
+.lists h2{margin:0;padding:4px 10px 2px;font:inherit;color:var(--soft)}
+.lists p{margin:0;padding:2px 10px 6px;color:var(--soft);font-size:12px;line-height:16px}
+.lists ul{list-style:none;margin:0;padding:0;display:grid;gap:4px;grid-template-columns:minmax(0,1fr)}
+.lists li{display:flex;gap:4px;min-width:0}
+.pickable{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.what,.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.n{flex:0 1 auto;max-width:50%;font-size:12px;color:var(--soft)}.what{flex:0 1 auto}
+[aria-pressed=true] .n{color:inherit}
+.panel .more{width:32px;padding:0;color:var(--soft)}
+.panel .edit{display:grid;gap:4px;padding:4px;background:var(--press);border-radius:3px}
+.edit form,.tools{display:flex;gap:4px}
+.edit form input{flex:1;width:0}
+.panel .go2{background:var(--ink);color:var(--on)}.panel .go2:hover{background:var(--lit)}
+.panel .tools button,.panel .near button{flex:1;padding:0 6px;background:var(--paper)}
+.panel :is(.tools,.near) button:hover{background:var(--field)}
+.near{display:flex;flex-wrap:wrap;gap:4px}
+.found{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.found p{flex:1;margin:0;padding:0 10px}
+.found .pick{flex:0 0 100%}.found .pick button{flex:1}
+.choices{display:grid;gap:4px;max-height:min(280px,40vh);overflow-y:auto;grid-template-columns:minmax(0,1fr)}
+.choices:empty{display:none}
+.choices button{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choices button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+.choices button[aria-pressed=mixed]::after{content:"on some";float:right;font-size:12px;color:var(--soft)}
+#picked{gap:4px}
+
 /* Focus view */
 .focus{position:fixed;inset:0;z-index:5;cursor:var(--arrow);overflow:hidden}
 .focus.out{pointer-events:none}
@@ -145,5 +191,5 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .boards button[aria-current=true]{font-weight:500}
 .boards button:hover{text-decoration:underline;text-underline-offset:3px}
 
-@media(max-width:719px){#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}}
+@media(max-width:719px){.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

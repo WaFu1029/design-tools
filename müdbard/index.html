@@ -65,14 +65,25 @@ at.grid = get('mudbard-grid') || 'dots'; }
     <svg class="loop" id="loop" hidden aria-hidden="true"><path/></svg>
   </div>
   <div class="empty" id="empty" hidden><p>Drop images here, or paste them. The plus button adds notes and colors too.</p></div>
+  <aside class="panel" id="panel" aria-label="Organize" hidden>
+    <input id="findTag" maxlength="60" autocomplete="off" placeholder="Find or make a tag or group" aria-label="Find or make a tag or group">
+    <div class="lists" id="lists"></div>
+    <div class="found" id="found" hidden>
+      <div class="pick" id="match" role="group" aria-label="Which tags to match" hidden><button type="button" value="all">Has all</button><button type="button" value="any">Has any</button></div>
+      <p id="foundN" role="status"></p><button id="selectFound" type="button">Select</button><button id="clearFound" type="button">Clear</button>
+    </div>
+  </aside>
   <div class="dock" id="dock">
     <div class="box" role="toolbar" aria-label="Tools">
       <button id="select" type="button" aria-label="Select and move" title="Select (V)" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M4 3l13 6-5.6 2L9 16.6z"/></svg></button>
       <button id="add" type="button" aria-label="Add" title="Add (A)" aria-expanded="false" aria-controls="addPop"><svg viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="15" height="15" rx="2.5"/><path d="M10 6.5v7M6.5 10h7"/></svg></button>
       <button id="lasso" type="button" aria-label="Lasso several" title="Lasso (L)" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M6.2 13.2C3.9 12.3 2.5 10.7 2.5 8.8 2.5 5.6 5.9 3 10 3s7.5 2.6 7.5 5.8-3.4 5.8-7.5 5.800c-.8 0-1.5-.1-2.2-.2"/><circle cx="6.6" cy="13.9" r="1.7"/><path d="M6.3 15.600c.1 1-.5 1.7-1.8 2"/></svg></button>
+      <button id="organize" type="button" aria-label="Organize" title="Organize (O)" aria-pressed="false" aria-controls="panel"><svg viewBox="0 0 20 20"><path d="M2.500 9.500v-5a2 2 0 0 1 2-2h5l7.600 7.600a1.500 1.500 0 0 1 0 2.100l-4.900 4.900a1.500 1.500 0 0 1-2.100 0z"/><circle cx="6.500" cy="6.500" r="1"/></svg></button>
       <button id="view" type="button" aria-label="View" title="View" aria-expanded="false" aria-controls="viewPop"><svg viewBox="0 0 20 20"><path d="M3 6.5h8M15.5 6.5H17M3 13.5h1.5M9 13.5h8"/><circle cx="13.2" cy="6.5" r="2.2"/><circle cx="6.8" cy="13.5" r="2.2"/></svg></button>
     </div>
-    <div class="box" id="picked" hidden><button id="remove" type="button"></button></div>
+    <div class="box" id="picked" role="toolbar" aria-label="Selected things" hidden><button id="tag" type="button" title="Tag (T)" aria-expanded="false" aria-controls="tagPop">Tag</button><button id="group" type="button" title="Group (G)" aria-expanded="false" aria-controls="groupPop">Group</button><button id="remove" type="button"></button></div>
+    <div class="pop choose" id="tagPop" hidden><input id="tagField" maxlength="24" autocomplete="off" placeholder="Find or make a tag" aria-label="Find or make a tag"><div class="choices" id="tagList"></div></div>
+    <div class="pop choose" id="groupPop" hidden><input id="groupField" maxlength="60" autocomplete="off" placeholder="Find or make a group" aria-label="Find or make a group"><div class="choices" id="groupList"></div></div>
     <div class="pop" id="viewPop" hidden>
       <div class="pick" id="themes" role="group" aria-label="Theme"><p>Theme</p><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button><button type="button" value="system">System</button></div>
       <div class="pick" id="grids" role="group" aria-label="Background"><p>Background</p><button type="button" value="dots">Dots</button><button type="button" value="grid">Grid</button><button type="button" value="lines">Lines</button><button type="button" value="none">None</button></div>
@@ -98,7 +109,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
   <div id="signedOut">
     <p>Sign in to keep your boards online. Then Claude can read them, group them and add to them, on the Claude plan you already have.</p>
     <button class="main" id="google" type="button">Continue with Google</button>
-    <p id="here" hidden>Signing in only works on the public page. This is the local preview.</p>
+    <p id="here" hidden>To sign in locally, open müdbard at <a href="http://127.0.0.1:8000/m%C3%BCdbard/">127.0.0.1:8000</a>.</p>
     <p>By continuing you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy policy</a>.</p>
   </div>
   <div id="signedIn" hidden>
