@@ -57,12 +57,6 @@ body{background:#fafafa}
 .pop button:hover{background:#e8e8e8}
 :is(.box,.pop,.focus,.toast,.dlg) :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 
-/* In sight without the menu, for Google's sign-in review. */
-.fine{position:fixed;z-index:4;left:16px;bottom:max(20px,env(safe-area-inset-bottom));font-size:12px}
-.fine a{padding:6px 4px;background:#fafafa;border-radius:3px;color:#5f5f5f;text-decoration:none}
-.fine a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
-.fine a:focus-visible{outline:2px solid var(--ink)}
-
 /* Focus view */
 .focus{position:fixed;inset:0;z-index:5;cursor:var(--arrow);overflow:hidden}
 .focus.out{pointer-events:none}
