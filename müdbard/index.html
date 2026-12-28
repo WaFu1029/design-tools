@@ -72,7 +72,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
     </div>
   </aside>
   <div class="box changed" id="changed" role="group" aria-label="Changes to this configuration" hidden>
-    <div id="changedAsk"><p role="status"><b id="changedName"></b> has changed</p><button id="configReset" type="button">Reset</button><button id="configUpdate" type="button">Update</button><button id="configNew" type="button">Save as new</button></div>
+    <div id="changedAsk"><p role="status"><b id="changedName"></b><span>has changed</span></p><button id="configReset" type="button">Reset</button><button id="configUpdate" type="button">Update</button><button id="configNew" type="button">Save as new</button><button class="x" id="configDismiss" type="button" aria-label="Dismiss" title="Dismiss">×</button></div>
     <form id="changedForm" hidden><input id="changedField" maxlength="60" autocomplete="off" aria-label="Name for the new configuration"><button type="submit">Save</button><button id="changedCancel" type="button">Cancel</button></form>
   </div>
   <div class="dock" id="dock">

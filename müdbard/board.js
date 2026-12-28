@@ -7,7 +7,7 @@ import {related, ideas, looksOf, crowded} from './related.js';
 import {MAX, areas, within, touch, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
 import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
-import {MOST, placesOf, arrange, matches, settle, adopt, refit, cleanConfig} from './configs.js';
+import {MOST, placesOf, arrange, matches, fingerprint, settle, adopt, refit, cleanConfig} from './configs.js';
 import {configurator} from './configure.js';
 import {picker} from './picker.js';
 import {figmaOf, isFigma, pageOf, embedOf, isSvg, isLayers} from './figma.js';
@@ -273,22 +273,9 @@ async function addLink(link, at) {
 async function addText(text, at) {
   const t = text.trim(); if (!t) return;
   if (isSvg(t)) return void addFiles([new File([t], '', {type: 'image/svg+xml'})], at);
-<<<<<<< HEAD
   if (isFrame(t)) return void addFigma(t, at);
   if (PINTEREST.test(t) || /^https?:\/\/\S+$/i.test(t)) return void addLink(t, at);
-  if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#' + t.replace('#', '').toLowerCase()}], at));
-=======
-  if (/^(<iframe\s[^>]*>(\s*<\/iframe>)?|\S+)$/i.test(t) && figmaOf(t)) return void addFigma(t, at); // other figma.com pages, such as Community, give their preview picture below
-  if (/^(https?:\/\/)?([\w-]+\.)?(pinterest(\.[a-z]{2,3}){1,2}|pin\.it)\/\S+$/i.test(t)) return void addPin(t, at);
   if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([swatch({id: uid(), type: 'color', w: 160, h: 160}, '#' + t.replace('#', '').toLowerCase())], at));
-  if (/^https?:\/\/([\w-]+\.)?pinimg\.com\//i.test(t)) return toast('Pinterest doesn’t let other sites copy its pictures. Right-click the picture there, choose Copy image, and paste that here.');
-  if (/^https?:\/\/\S+$/.test(t)) {
-    try {
-      const got = db ? await (await import('./online/find.js')).grab(db, t) : {blob: await (await fetch(t)).blob(), page: t}, it = await keepImage(got.blob);
-      it.from = got.page || t; return void reveal(add([it], at));
-    } catch { return toast(db ? 'No image could be read from that link. Save the picture and drop it here.' : 'That site won’t share its picture with this page. Save it and drop the file here.'); }
-  }
->>>>>>> ca02f3a (Name colors correctly, tag generously when sure, and allow 20 tags)
   reveal(add([noteItem(t.slice(0, 5000))], at));
 }
 function remove() {
@@ -530,7 +517,8 @@ function takeIn(b) {
 }
 const byTitle = l => [...l].sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
 const nameTaken = (name, but) => { const t = (board.configs || []).some(c => c !== but && c.name.toLowerCase() === name.toLowerCase()); if (t) toast(`There’s already a configuration called “${name}”.`); return t; };
-const differs = () => { const c = current(); return !!c && !matches(board.items, c.places, uid); };
+const differs = () => { const c = current(), d = !!c && !matches(board.items, c.places, uid); if (!d) delete board.dismissed; return d; };
+const shape = () => `${board.config} ${fingerprint(board.items)}`;
 /** Puts the board the way a configuration has it. Everything glides to its place. */
 let glideT = 0;
 function useConfig(c) {
@@ -541,6 +529,8 @@ function useConfig(c) {
 const back = {label: 'Undo', run: undo};
 const conf = configurator({
   list: () => byTitle(board.configs || []), current, changed: differs, close: () => drawer(''),
+  /** Kept with the board in this browser. The bar comes back at the next change. */
+  dismissed: () => board.dismissed === shape(), dismiss() { board.dismissed = shape(); persist(board); render(); },
   unsaved: () => { const c = current(); return c ? differs() : board.items.length > 0 && !(board.configs || []).some(c => matches(board.items, c.places, uid)); },
   save(name) {
     if (nameTaken(name)) return false;

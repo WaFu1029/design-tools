@@ -141,7 +141,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #configList :focus-visible{outline-offset:-2px}
 #configList .edit{display:grid;padding:4px;background:var(--press);border-radius:3px}
 #configList .edit p{padding:4px 6px;color:inherit}
-#configList .tools button{flex:1;padding:0 6px;background:var(--paper);text-align:center}
+#configList .tools button{flex:1;padding:0 6px;background:var(--press);text-align:center}
+#configList .edit .tools button{background:var(--paper)}
 #configList .tools button:hover{background:var(--field)}
 .changed{position:fixed;z-index:3;left:50%;top:62px;translate:-50% 0;max-width:calc(100vw - 20px);animation:unroll var(--move);transition:opacity var(--move)}
 .focusing .changed{opacity:0;pointer-events:none}
@@ -149,6 +150,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .changed p{display:flex;gap:.3em;min-width:0;margin:0;padding:0 10px 0 4px;white-space:nowrap}
 .changed b{min-width:0;max-width:200px;font-weight:400;overflow:hidden;text-overflow:ellipsis}
 .changed button{flex:none;padding:0 10px;white-space:nowrap}
+.changed .x{width:30px;min-width:30px;padding:0;color:var(--soft);font-size:18px}
 .changed input{width:220px;min-width:0;height:30px;padding:0 10px;border:0;border-radius:3px;background:var(--field);color:inherit;font:inherit;outline:0!important}
 .changed form [type=submit]{background:var(--ink);color:var(--on)}.changed form [type=submit]:hover{background:var(--lit)}
 main:has(.changed:not([hidden]))~.toast.up{top:114px}
@@ -265,5 +267,5 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .new input{flex:1;min-width:0;height:40px;padding:0 10px;border:0;border-radius:3px;background:var(--field);color:inherit;font:inherit}
 .new input::placeholder{color:var(--soft);opacity:1}
 
-@media(max-width:719px){#dlg{padding:20px}#dlg .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}.changed p{padding-right:4px}.changed button{padding:0 8px}}
+@media(max-width:719px){#dlg{padding:20px}#dlg .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}.changed p{padding-right:4px}.changed b{display:none}.changed span::first-letter{text-transform:uppercase}.changed span{display:block}.changed button{padding:0 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

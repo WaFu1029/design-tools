@@ -31,11 +31,11 @@ export function arrange(items, places, uid) {
   return [...out, ...strays];
 }
 
+const key = items => items.map(i => JSON.stringify([i.head ? '' : i.id, i.group || '', i.x, i.y, i.w, i.h])).sort().join();
 /** Whether things sit and are grouped the way a configuration has them. Stacking alone doesn't count as a difference. */
-export function matches(items, places, uid) {
-  const key = l => l.map(i => JSON.stringify([i.head ? '' : i.id, i.group || '', i.x, i.y, i.w, i.h])).sort().join();
-  return key(items) === key(arrange(items, places, uid));
-}
+export const matches = (items, places, uid) => key(items) === key(arrange(items, places, uid));
+/** A short number that changes when the arrangement does. */
+export function fingerprint(items) { let h = 0; for (const c of key(items)) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h; }
 
 /** Things a configuration doesn't know can be in the way once the rest has moved. Gives them the nearest free place. */
 export function settle(items, places, uid, spot) {

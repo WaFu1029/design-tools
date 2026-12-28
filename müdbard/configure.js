@@ -5,8 +5,9 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
 
 /**
- * page: {list(), current(), changed(), unsaved(), save(name), update(), reset(), use(config), rename(config, name), drop(config), close()}
- * changed is whether the board differs from the current configuration, unsaved is whether switching would lose an
+ * page: {list(), current(), changed(), dismissed(), dismiss(), unsaved(), save(name), update(), reset(), use(config), rename(config, name), drop(config), close()}
+ * changed is whether the board differs from the current configuration, dismissed is whether the bar was closed on just
+ * this arrangement, unsaved is whether switching would lose an
  * arrangement, and save and rename return false when the name can't be used.
  */
 export function configurator(page) {
@@ -17,13 +18,13 @@ export function configurator(page) {
   const back = () => $('canvas').focus({preventScroll: true});
 
   function draw(force) {
-    const now = page.current(), off = page.changed();
-    if (!off) naming(false); bar.hidden = !off; if (off) { $('changedName').textContent = `“${now.name}”`; $('changedName').title = now.name; }
+    const now = page.current(), off = page.changed(), shy = off && page.dismissed();
+    if (!off) naming(false); bar.hidden = !off || shy; if (off) { $('changedName').textContent = `“${now.name}”`; $('changedName').title = now.name; }
     $('config').title = now ? `Configurations (C): ${now.name}` : 'Configurations (C)';
     if ($('configPop').hidden) return;
     const key = JSON.stringify([page.list().map(c => [c.id, c.name]), now?.id, off, edit]); if (key === drawn && !force) return; drawn = key;
     const at = document.activeElement?.closest?.('#configList [data-k]')?.dataset.k;
-    list.replaceChildren(...page.list().map(c => edit?.id === c.id ? edit.kind === 'name' ? editor(c) : leaving(c) : row(c, c === now)));
+    list.replaceChildren(...page.list().flatMap(c => [edit?.id === c.id ? edit.kind === 'name' ? editor(c) : leaving(c) : row(c, c === now), ...off && !edit && c === now ? [redo()] : []]));
     $('configNone').hidden = page.list().length > 0; field.placeholder = nextName();
     if (at) [...list.querySelectorAll('[data-k]')].find(b => b.dataset.k === at)?.focus({preventScroll: true});
   }
@@ -34,6 +35,10 @@ export function configurator(page) {
     b.dataset.k = c.id; b.title = c.name; b.setAttribute('aria-pressed', on);
     const more = btn('more', '…', () => { turn({id: c.id, kind: 'name'}, 'input'); list.querySelector('input')?.select(); });
     more.title = 'Rename or delete'; more.setAttribute('aria-label', `Rename or delete ${c.name}`); li.append(b, more); return li;
+  }
+  /** Under the current configuration while the board differs from it, so this stays in reach once the bar is dismissed. */
+  function redo() {
+    const li = el('li', 'tools'); li.append(btn('', 'Reset', () => { page.close(); page.reset(); back(); }), btn('', 'Update', () => { page.close(); page.update(); back(); })); return li;
   }
   function editor(c) {
     const li = el('li', 'edit'), f = el('form'), x = el('input'), ok = el('button', 'go2', 'Rename'), tools = el('div', 'tools');
@@ -53,6 +58,7 @@ export function configurator(page) {
   $('configPop').onkeydown = e => { if (e.key !== 'Escape') return; e.stopPropagation(); const c = edit && page.list().find(x => x.id === edit.id); if (c) stop(c); else { page.close(); $('config').focus(); } };
   $('configReset').onclick = () => { page.reset(); back(); };
   $('configUpdate').onclick = () => { page.update(); back(); };
+  $('configDismiss').onclick = () => { page.dismiss(); back(); };
   $('configNew').onclick = () => { page.close(); naming(true); const x = $('changedField'); x.value = nextName(); x.focus(); x.select(); };
   form.onsubmit = e => { e.preventDefault(); const x = $('changedField'); if (page.save(x.value.trim() || nextName()) !== false) { naming(false); back(); } };
   $('changedCancel').onclick = () => { naming(false); $('configNew').focus(); };
