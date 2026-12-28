@@ -94,8 +94,8 @@ function fill(body, it) {
   }
   if (it.type === 'pin') {
     let f = body.querySelector('iframe');
-    if (!f) { f = el('iframe'); f.src = `https://assets.pinterest.com/ext/embed.html?id=${it.pin}`; f.title = 'Pin from Pinterest'; f.tabIndex = -1; f.setAttribute('scrolling', 'no'); f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox'); body.append(f); }
-    f.style.transform = `scale(${it.w / 345})`; f.style.height = it.h / it.w * 345 + 'px'; return;
+    if (!f) { f = el('iframe'); f.src = `pin.html?id=${it.pin}`; f.title = 'Pin from Pinterest'; f.tabIndex = -1; f.setAttribute('scrolling', 'no'); f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox'); body.append(f); }
+    f.style.transform = `scale(${it.w / 600})`; f.style.height = it.h / it.w * 600 + 'px'; return;
   }
   if (it.type === 'type') Object.assign(body.style, {color: it.hex, fontFamily: `"${it.font}", Geist, sans-serif`, fontSize: it.size + 'px'});
   else Object.assign(body.style, {background: it.hex, color: inkOn(it.hex)});
@@ -166,16 +166,28 @@ async function addFiles(files, at) {
 }
 const noteItem = text => ({id: uid(), type: 'note', w: 240, h: 120, text, hex: '#ffe27a'});
 /** Pinterest's terms bar copying pins, so a pin stays a link and is shown through Pinterest's own embed. */
-function addPin(link, at) {
+async function addPin(link, at) {
   let u; try { u = new URL(/^https?:/i.test(link) ? link : 'https://' + link); } catch { u = null; }
-  const id = u && /(^|\.)pinterest(\.[a-z]{2,3}){1,2}$/.test(u.hostname) && u.pathname.match(/^\/pin\/(?:.*--)?(\d{5,25})(?:\/|$)/)?.[1];
-  if (!id) { toast(u?.hostname === 'pin.it' ? 'That’s a short link. Open it in your browser, then copy the full address of the pin.' : 'That isn’t a link to a pin. It should look like pinterest.com/pin/123456.'); return false; }
+  let id = u && /(^|\.)pinterest(\.[a-z]{2,3}){1,2}$/.test(u.hostname) && u.pathname.match(/^\/pin\/(?:.*--)?(\d{5,25})(?:\/|$)/)?.[1];
+  if (u?.hostname === 'pin.it') { // only a server can see where a short link leads
+    if (!db) { toast('Short links need you signed in. The full pinterest.com address works without.', {label: 'Sign in', run: () => openDialog()}); return false; }
+    try { id = await (await import('./online/find.js')).pinOf(db, u.href); } catch (e) { toast(e instanceof TypeError ? 'That short link couldn’t be opened. Try the pin’s full address.' : e.message); return false; }
+  }
+  if (!id) { toast('That isn’t a link to a pin. It should look like pinterest.com/pin/123456.'); return false; }
   reveal(add([{id: uid(), type: 'pin', pin: id, from: `https://www.pinterest.com/pin/${id}/`, w: 276, h: 440}], at)); return true;
 }
+/** A pin's frame says how tall it came out, once, so the item takes its shape. That isn't an undo step. */
+addEventListener('message', e => {
+  const f = [...document.querySelectorAll('.is-pin iframe')].find(f => f.contentWindow === e.source), h = f && e.data?.h, it = f && byId(f.closest('.item')?.dataset.id);
+  if (!it || it.type !== 'pin' || e.data.pin !== it.pin || !(h > 60 && h < 6000)) return;
+  const r = 600 / h; if (it.r && Math.abs(it.r / r - 1) < .01) return;
+  it.r = r; it.h = Math.round(it.w / r); fold(board, [it]); save(); render();
+});
 async function addText(text, at) {
   const t = text.trim(); if (!t) return;
   if (/^(https?:\/\/)?([\w-]+\.)?(pinterest(\.[a-z]{2,3}){1,2}|pin\.it)\/\S+$/i.test(t)) return void addPin(t, at);
   if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#' + t.replace('#', '').toLowerCase()}], at));
+  if (/^https?:\/\/([\w-]+\.)?pinimg\.com\//i.test(t)) return toast('Pinterest doesn’t let other sites copy its pictures. Right-click the picture there, choose Copy image, and paste that here.');
   if (/^https?:\/\/\S+$/.test(t)) {
     try {
       const got = db ? await grab(db, t) : {blob: await (await fetch(t)).blob(), page: t}, it = await keepImage(got.blob);
@@ -227,7 +239,7 @@ canvas.addEventListener('pointermove', e => {
   else if (act.k === 'move') { for (const [id, p] of act.from) { const i = byId(id); if (i) { i.x = Math.round(p.x + dx / view.z); i.y = Math.round(p.y + dy / view.z); } } render(); }
   else if (act.k === 'size') {
     const i = byId(act.id); if (!i) return; const w = act.w + dx / view.z, h = act.h + dy / view.z;
-    if (i.type === 'image' || i.type === 'type') { const f = clamp(Math.max(w / act.w, h / act.h), 40 / Math.min(act.w, act.h), 2e4 / Math.max(act.w, act.h)); i.w = Math.round(act.w * f); i.h = Math.round(act.h * f); if (act.size) i.size = clamp(act.size * f, 4, 2000); }
+    if (i.type === 'image' || i.type === 'type' || i.type === 'pin') { const f = clamp(Math.max(w / act.w, h / act.h), 40 / Math.min(act.w, act.h), 2e4 / Math.max(act.w, act.h)); i.w = Math.round(act.w * f); i.h = Math.round(act.h * f); if (act.size) i.size = clamp(act.size * f, 4, 2000); }
     else { i.w = clamp(Math.round(w), 60, 2e4); i.h = clamp(Math.round(h), 40, 2e4); }
     render();
   } else if (act.k === 'lasso') { act.pts.push([e.clientX, e.clientY]); $('loop').hidden = false; $('loop').firstElementChild.setAttribute('d', 'M' + act.pts.map(p => p.join(' ')).join('L') + 'Z'); }
@@ -271,7 +283,7 @@ addEventListener('keydown', e => {
   if (typing(e)) return;
   const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey, it = e.target.closest?.('.item');
   if (e.key === 'Escape' && !$('nav').classList.contains('open')) { if (focus) closeFocus(); else if (!$('addPop').hidden) { addMenu(false); $('add').focus(); } else if (act) stopAct(true); else { sel.clear(); setTool('select'); render(); } return; }
-  if (focus) return;
+  if (focus) { if ((e.key === 'Delete' || e.key === 'Backspace') && !cmd) { e.preventDefault(); bin(); } return; }
   if (cmd && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   else if (cmd && k === 'y') { e.preventDefault(); redo(); }
   else if (cmd && k === 'a') { e.preventDefault(); board.items.forEach(i => sel.add(i.id)); render(); }
@@ -289,7 +301,9 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { if (e.key === ' ') space = false; }); addEventListener('blur', () => { space = false; });
 addEventListener('paste', e => {
-  if (typing(e) || focus) return; const files = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain');
+  const files = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain');
+  if (focus || (typing(e) && !(files.length && e.target.id === 'pinUrl'))) return;
+  if (files.length) addMenu(false);
   if (files.length) addFiles(files); else if (text) addText(text);
 });
 addEventListener('dragover', e => { e.preventDefault(); if (!focus) canvas.classList.add('drop'); });
@@ -301,13 +315,13 @@ addEventListener('drop', e => {
 });
 
 /* ---------- Toolbar ---------- */
-function addMenu(open) { $('pinForm').hidden = true; $('addPin').hidden = false; $('addPop').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('addImage').focus({preventScroll: true}); }
+function addMenu(open) { $('pinForm').hidden = $('pinTip').hidden = true; $('addPin').hidden = false; $('addPop').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('addImage').focus({preventScroll: true}); }
 $('select').onclick = () => setTool('select'); $('lasso').onclick = () => setTool(tool === 'lasso' ? 'select' : 'lasso');
 $('add').onclick = () => addMenu($('addPop').hidden);
 $('addImage').onclick = () => { addMenu(false); $('file').click(); };
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
-$('addPin').onclick = () => { $('addPin').hidden = true; $('pinForm').hidden = false; $('pinUrl').value = ''; $('pinUrl').focus(); };
-$('pinForm').onsubmit = e => { e.preventDefault(); const v = $('pinUrl').value.trim(); if (v && addPin(v)) { addMenu(false); $('add').focus(); } };
+$('addPin').onclick = () => { $('addPin').hidden = true; $('pinForm').hidden = $('pinTip').hidden = false; $('pinUrl').value = ''; $('pinUrl').focus(); };
+$('pinForm').onsubmit = async e => { e.preventDefault(); const v = $('pinUrl').value.trim(); if (v && await addPin(v)) { addMenu(false); $('add').focus(); } };
 $('pinUrl').onkeydown = e => { if (e.key === 'Escape') { addMenu(false); $('add').focus(); } };
 $('addNote').onclick = () => { addMenu(false); const a = add([noteItem('')]); reveal(a); openFocus(a[0]); };
 $('addColor').onclick = () => { addMenu(false); const a = add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#2340e8'}]); reveal(a); openFocus(a[0]); };
@@ -343,7 +357,7 @@ function openFocus(it) {
   input.placeholder = 'Or describe...'; input.setAttribute('aria-label', 'Describe what you want'); input.maxLength = 80; input.enterKeyHint = 'search';
   go.type = 'submit'; go.setAttribute('aria-label', 'Find'); go.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2.5"/><path d="M13.5 6.5v4H7M9 8l-2.5 2.5L9 13"/></svg>';
   form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (q) describe(q); };
-  form.append(input, go); foot.setAttribute('role', 'status'); ask.append(form, foot); root.replaceChildren(hero, ask);
+  form.append(input, go); foot.setAttribute('role', 'status'); ask.append(form, foot); root.replaceChildren(hero, ask, btn('bin', 'Delete', bin));
   sources(); offer();
   root.hidden = false; root.classList.remove('out'); document.body.classList.add('focusing'); page.inert = true; els.get(it.id).classList.add('away');
   layout();
@@ -361,6 +375,11 @@ function closeFocus() {
   if (calm.matches || !e.isConnected) return done();
   const a = hero.getBoundingClientRect(), b = e.getBoundingClientRect();
   hero.animate([{transform: 'none'}, {transform: `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${b.width / a.width},${b.height / a.height})`}], {...EASE, fill: 'forwards'}).finished.then(done, done);
+}
+/** Deletes the item in focus and goes back to the board. */
+function bin() {
+  const {it, edited} = focus; if (edited) step(() => {}); // typing just before stays its own undo step
+  focus.edited = false; closeFocus(); sel.clear(); if (byId(it.id)) { sel.add(it.id); remove(); }
 }
 /** Commits one change made in the focus view as its own undo step, along with any typing before it. */
 function step(run) { remember(focus.before); focus.edited = false; run(); changed(); focus.before = snap(); }
@@ -501,7 +520,7 @@ function clean(i) {
       for (const k of ['gray', 'flip']) if (typeof i[k] === 'boolean') o[k] = i[k];
       for (const k of ['title', 'credit']) if (typeof i[k] === 'string') o[k] = i[k].slice(0, 200);
       if (/^https?:\/\//.test(i.from) && URL.canParse(i.from)) o.from = String(i.from).slice(0, 2000);
-    } else if (i.type === 'pin') { if (!/^\d{5,25}$/.test(i.pin)) return null; o.pin = String(i.pin); o.from = `https://www.pinterest.com/pin/${o.pin}/`; }
+    } else if (i.type === 'pin') { if (!/^\d{5,25}$/.test(i.pin)) return null; o.pin = String(i.pin); if (i.r) o.r = num(i.r, .01, 100); o.from = `https://www.pinterest.com/pin/${o.pin}/`; }
     else if (i.type === 'color') o.hex = hex(i.hex);
     else if (i.type === 'note' || i.type === 'type') {
       o.text = String(i.text ?? '').slice(0, 5000); o.hex = hex(i.hex);
@@ -593,7 +612,7 @@ async function resume() {
 let toastT = 0;
 function hideToast() { clearTimeout(toastT); $('toast').hidden = true; }
 function toast(msg, action) {
-  const t = $('toast'); t.replaceChildren(el('span', '', msg)); t.classList.toggle('low', !!focus);
+  const t = $('toast'); t.replaceChildren(el('span', '', msg)); t.classList.toggle('up', !$('addPop').hidden);
   if (action) t.append(btn('', action.label, () => { hideToast(); action.run(); }));
   t.hidden = false; clearTimeout(toastT); toastT = setTimeout(hideToast, action ? 9000 : 4500);
 }
