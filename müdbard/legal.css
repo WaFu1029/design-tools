@@ -1,0 +1,10 @@
+/* The privacy policy and terms: the tutorial's look, for pages that are only words. Loaded after tutorial.css. */
+section{display:block;max-width:640px;padding:24px 0}
+.top-of{max-width:640px}
+.top-of .date{margin-bottom:16px;color:var(--soft);font-size:15px;line-height:23px}
+.say>:last-child{margin-bottom:0}
+strong{font-weight:500}
+.rows{list-style:none;padding:6px 14px}
+.say .rows{margin-bottom:16px}.say .rows:last-child{margin-bottom:0}
+.rows li{padding:8px 0;color:var(--soft);text-wrap:pretty}
+.rows :is(strong,a){color:var(--ink)}
