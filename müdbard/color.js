@@ -56,36 +56,12 @@ export function pull(px, k = 6) {
     .filter(c => c.w > .01).sort((a, b) => b.w - a.w);
 }
 
-/** Merge weighted colors that look alike; vivid colors get a lift so small accents survive. */
-export function merge(list, max = 8, near = .085) {
-  const out = [];
-  for (const c of [...list].sort((a, b) => b.w - a.w)) {
-    const p = lab(rgb(c.hex)), hit = out.find(o => dist(o.p, p) < near);
-    if (hit) hit.w += c.w; else out.push({hex: c.hex, w: c.w, p});
-  }
-  const tot = out.reduce((s, c) => s + c.w, 0) || 1;
-  const score = c => c.w / tot * (1 + 8 * Math.hypot(c.p[1], c.p[2]));
-  return out.sort((a, b) => score(b) - score(a)).slice(0, max).map(c => ({hex: c.hex, w: c.w / tot}));
-}
-
-/** Paint, not light: a weighted geometric mean of reflectance, which goes brown the way real pigment does. */
-export function mud(list) {
-  const tot = list.reduce((s, c) => s + c.w, 0);
-  if (!tot) return null;
-  const s = [0, 0, 0];
-  for (const c of list) rgb(c.hex).forEach((v, i) => { s[i] += c.w / tot * Math.log(Math.max(.02, lin(v))); });
-  return hexOf(s.map(v => gam(Math.exp(v))));
-}
-
-const HUES = [ // upper hue bound, then names for dark, middle and light
-  [20, 'wine', 'cherry', 'blush'], [45, 'brick', 'tomato', 'peach'], [68, 'umber', 'tangerine', 'apricot'],
-  [92, 'bronze', 'amber', 'honey'], [115, 'olive', 'mustard', 'butter'], [140, 'moss', 'fern', 'pear'],
-  [165, 'pine', 'clover', 'mint'], [200, 'spruce', 'teal', 'sea glass'], [240, 'petrol', 'lagoon', 'ice'],
-  [275, 'navy', 'cobalt', 'sky'], [300, 'indigo', 'violet', 'lilac'], [335, 'plum', 'orchid', 'mauve'],
-  [361, 'wine', 'raspberry', 'rose']];
-export function nameOf(hex) {
-  const {L, C, H} = lch(hex);
-  if (C < .025) return L < .25 ? 'ink' : L < .42 ? 'coal' : L < .6 ? 'slate' : L < .78 ? 'ash' : L < .93 ? 'bone' : 'chalk';
-  const n = HUES.find(h => H < h[0]);
-  return n[L < .42 ? 1 : L < .76 ? 2 : 3];
+/** A plain word for a color, and one for how a picture feels: what an image is tagged with before anyone names it. */
+const FAMILY = [[20, 'Pink'], [48, 'Red'], [75, 'Orange'], [112, 'Yellow'], [165, 'Green'], [215, 'Teal'], [285, 'Blue'], [330, 'Purple'], [361, 'Pink']];
+export function family(hex) { const {L, C, H} = lch(hex); return C < .035 ? (L > .9 ? 'White' : L < .3 ? 'Black' : 'Gray') : FAMILY.find(f => H < f[0])[1]; }
+export function firstTags(pal) {
+  if (!pal?.length) return [];
+  const avg = f => pal.reduce((s, c) => s + f(lch(c.hex)) * c.w, 0) / pal.reduce((s, c) => s + c.w, 0), L = avg(c => c.L), C = avg(c => c.C);
+  const loud = [...pal].sort((a, b) => b.w * (.02 + lch(b.hex).C) - a.w * (.02 + lch(a.hex).C))[0];
+  return [...new Set([L < .4 ? 'Dark' : C > .11 ? 'Bright' : L > .82 ? 'Light' : 'Muted', family(loud.hex)])];
 }

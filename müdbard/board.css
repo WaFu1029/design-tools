@@ -1,0 +1,122 @@
+/* The board: a dotted canvas of loose items, and the focus view around one of them. */
+:root{--grot:"Space Grotesk",Geist,sans-serif;--line:1px solid var(--ink);--hard:2px 2px 0 rgba(17,17,17,.16);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='26' viewBox='0 0 24 26'%3E%3Cpath d='M3 2.5l16.5 9-7.4 2.2-3.7 7.1z' fill='%23fff' stroke='%23111' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2,default}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#fafafa}
+[hidden]{display:none!important}
+
+.canvas{position:fixed;inset:0;overflow:hidden;cursor:var(--arrow);touch-action:none;user-select:none;-webkit-user-select:none;
+  background-image:radial-gradient(circle,#c9c9c9 1px,transparent 1.3px)}
+.canvas:focus{outline:none}
+.canvas.lasso{cursor:crosshair}
+.canvas.pan{cursor:grabbing}
+.canvas.drop::after{content:"";position:absolute;inset:10px;border:2px dashed var(--ink);border-radius:4px}
+.world{position:absolute;left:0;top:0;transform-origin:0 0;transition:opacity var(--move)}
+.focusing .world{opacity:.09}
+
+.item{position:absolute;left:0;top:0;border-radius:4px;outline:0 solid var(--ink)}
+.item:hover{outline-width:calc(1px*var(--k))}
+.item.sel{outline-width:calc(1.5px*var(--k))}
+.item:focus-visible{outline-width:calc(2px*var(--k));outline-offset:calc(2px*var(--k))}
+.item.away{visibility:hidden}
+.item.land{animation:land 450ms cubic-bezier(.4,0,.2,1)}
+@keyframes land{from{opacity:0;scale:.92}}
+.body{position:absolute;inset:0;border-radius:inherit;overflow:hidden;background:#ececec}
+.body img{width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
+.flip img{scale:-1 1}.gray img{filter:grayscale(1)}
+.is-type .body{background:none;overflow:visible;white-space:pre;line-height:1.05}
+.item.is-note{height:auto!important}.item.is-note .body{position:relative;inset:auto;min-height:var(--h)}
+.is-note .body{padding:16px;font-size:16px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.hex{position:absolute;left:10px;bottom:8px;font-family:var(--grot);font-size:12px}
+/* Tags hold their size on screen as you zoom out, up to the 24px left free above every item. */
+.tags{position:absolute;left:0;bottom:calc(100% + 5px*var(--k));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 calc(10.5px*var(--k))/1.2 var(--grot);letter-spacing:-.01em;color:#3c3c3c;pointer-events:none}
+.grip{position:absolute;right:calc(-6px*var(--k));bottom:calc(-6px*var(--k));width:calc(18px*var(--k));height:calc(18px*var(--k));cursor:nwse-resize}
+.sel .grip::after{content:"";position:absolute;inset:calc(3px*var(--k));background:#fff;border:calc(1.5px*var(--k)) solid var(--ink);border-radius:2px}
+.loop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:rgba(17,17,17,.05);stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4}
+
+.empty{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;pointer-events:none;padding:20px}
+.empty p{margin:0;font:400 20px/1.3 var(--grot);max-width:22em}
+
+/* Toolbar */
+.dock{position:fixed;z-index:4;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;display:flex;gap:10px;transition:opacity var(--move),translate var(--move)}
+.focusing .dock{opacity:0;translate:-50% 20px;pointer-events:none}
+.box{display:flex;gap:4px;padding:5px;background:#fbfbfb;border:1px solid #cfcfcf;border-radius:8px;box-shadow:0 2px 6px rgba(17,17,17,.09)}
+.box button,.pop button{font:inherit;color:inherit;background:none;border:0;border-radius:5px;cursor:pointer}
+.box button{height:36px;min-width:36px;padding:0;display:grid;place-items:center}
+.box .text{padding:0 12px}
+.box button:hover,.pop button:hover{background:#ebebeb}
+.box button[aria-pressed=true],.box button[aria-expanded=true]{background:var(--ink);color:#fff}
+.dock svg,.go svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.pop{position:absolute;left:50%;bottom:calc(100% + 10px);translate:-50% 0;width:200px;flex-direction:column}
+.pop button{height:34px;padding:0 10px;text-align:left}
+:is(.box,.pop,.focus,.toast,.dlg) :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* In sight without the menu, for Google's sign-in review. */
+.fine{position:fixed;z-index:4;left:16px;bottom:max(20px,env(safe-area-inset-bottom));font-size:12px}
+.fine a{padding:6px 4px;background:#fafafa;border-radius:3px;color:#5f5f5f;text-decoration:none}
+.fine a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.fine a:focus-visible{outline:2px solid var(--ink)}
+
+/* Focus view */
+.focus{position:fixed;inset:0;z-index:5;cursor:var(--arrow);overflow:hidden}
+.focus.out{pointer-events:none}
+.hero{position:absolute;transform-origin:0 0;border-radius:4px;box-shadow:0 0 0 1px var(--ink)}
+.hero.is-type{box-shadow:none;display:grid;place-items:center}
+.hero textarea{position:absolute;inset:0;width:100%;height:100%;padding:20px;border:0;border-radius:4px;background:none;color:inherit;font:400 18px/1.35 Geist,sans-serif;resize:none}
+.hero input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.name-tags{position:absolute;left:0;bottom:calc(100% + 2px);max-width:100%;padding:4px 0;border:0;background:none;color:#3c3c3c;font:400 12px/1.2 var(--grot);text-align:left;cursor:text;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.name-tags:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+input.name-tags{width:100%;min-width:240px;max-width:none;outline:0!important;border-bottom:var(--line);text-decoration:none}
+
+.spot{position:absolute;width:0;height:0;transition:opacity var(--move)}
+.spot.on{z-index:3}
+.tag{position:absolute;left:0;top:0;translate:-50% -50%;z-index:9;display:flex;align-items:center;background:#fcfcfc;border:var(--line);border-radius:4px;box-shadow:var(--hard);animation:pop 350ms cubic-bezier(.4,0,.2,1) backwards;transition:background-color 150ms,color 150ms}
+@keyframes pop{from{opacity:0;scale:.85}}
+.tag button{height:44px;border:0;background:none;color:inherit;cursor:pointer;border-radius:3px}
+.word{padding:0 4px 0 13px;font:400 21px/1 var(--grot);letter-spacing:-.03em;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plus{padding:0 12px 0 5px}
+.plus i{display:grid;place-items:center;width:20px;height:20px;border:1.3px solid currentColor;border-radius:3px;font:400 16px/1 var(--grot)}
+.plus:hover i{background:#fff;color:var(--ink)}
+.plus:disabled{opacity:.4;cursor:default}
+.on .tag{background:var(--ink);color:#fff}
+.tile{position:absolute;left:0;top:0;padding:0;border:0;border-radius:4px;overflow:hidden;background:#e4e4e4;cursor:pointer;box-shadow:0 0 0 1px rgba(17,17,17,.12),0 3px 10px rgba(17,17,17,.12);transition:transform var(--move),opacity 200ms}
+.tile img{width:100%;height:100%;display:block;object-fit:cover}
+.tile:hover{box-shadow:0 0 0 2px var(--ink);z-index:5}
+.none{position:absolute;top:30px;left:0;translate:-50% 0;width:max-content;max-width:220px;padding:6px 10px;background:var(--ink);color:#fff;border-radius:4px;text-align:center;font-size:13px}
+
+.ask{position:absolute;translate:-50% 0;width:min(300px,calc(100vw - 32px));animation:pop 350ms cubic-bezier(.4,0,.2,1) backwards}
+.ask form{display:flex;align-items:center;height:44px;background:#fcfcfc;border:var(--line);border-radius:4px;box-shadow:var(--hard)}
+.ask form:focus-within{outline:2px solid var(--ink);outline-offset:1px}
+.ask input{flex:1;min-width:0;height:100%;padding:0 0 0 13px;border:0;background:none;color:inherit;font:400 17px/1 var(--grot);letter-spacing:-.02em;outline:0!important}
+.ask input::placeholder{color:#767676;opacity:1}
+.go{height:100%;padding:0 11px;border:0;background:none;color:inherit;cursor:pointer;display:grid;place-items:center}
+.foot{margin:8px 0 0;min-height:18px;text-align:center;font-size:13px;color:#5f5f5f}
+.foot a,.foot button{padding:0;border:0;background:none;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.out :is(.tag,.tile,.ask,.name-tags){opacity:0;transition:opacity 150ms;animation:none}
+
+.toast{position:fixed;z-index:20;left:50%;bottom:86px;translate:-50% 0;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:4px;background:var(--ink);color:#fff}
+.focusing~.toast,.toast.low{bottom:20px}
+.toast button{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+.toast :focus-visible{outline-color:#fff}
+
+/* Connect */
+.dlg{width:min(420px,calc(100vw - 32px));padding:20px;border:var(--line);border-radius:4px;background:#fcfcfc;color:var(--ink);box-shadow:var(--hard)}
+.dlg::backdrop{background:rgba(250,250,250,.8)}
+.dlg>div{display:grid;gap:10px}
+.dlg h2{margin:0 32px 0 0;font:400 22px/1.2 var(--grot);letter-spacing:-.03em}
+.dlg p,.dlg ol{margin:0}.dlg ol{padding-left:18px;display:grid;gap:6px}
+.dlg a{color:inherit;text-underline-offset:3px}
+.dlg .x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:inherit;font:400 20px/1 var(--grot);cursor:pointer}
+.main{height:44px;padding:0 16px;border:0;border-radius:4px;background:var(--ink);color:#fff;font:inherit;font-weight:500;cursor:pointer}
+.main:disabled{opacity:.5}
+.plain{justify-self:start;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.addr{display:flex;gap:10px;align-items:center;padding:10px;background:#f0f0f0;border-radius:4px}
+.addr code{flex:1;font:400 12px/1.4 var(--grot);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+
+/* The list of boards in the menu, there once you have more than one */
+.boards button{padding:0;border:0;background:none;text-align:left}
+.boards button[aria-current=true]{font-weight:500}
+.boards button:hover{text-decoration:underline;text-underline-offset:3px}
+
+@media(max-width:719px){.word{font-size:17px;max-width:44vw}.tag button{height:40px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

@@ -4,115 +4,98 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>müdbard</title>
-<link rel="icon" href="../favicon.ico" sizes="any">
-<link rel="icon" type="image/png" href="../favicon.png">
-<link rel="apple-touch-icon" href="../apple-touch-icon.png">
-<meta name="description" content="A moodboard that pulls its own palette, mixes it to mud, and sings you a verse about it.">
+<meta name="description" content="An AI moodboard. It groups and curates the inspiration you collect, and goes looking for more based on what you want.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Design tools">
 <meta property="og:title" content="müdbard">
-<meta property="og:description" content="A moodboard that pulls its own palette, mixes it to mud, and sings you a verse about it.">
+<meta property="og:description" content="An AI moodboard. It groups and curates the inspiration you collect, and goes looking for more based on what you want.">
 <meta property="og:url" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/">
 <meta property="og:image" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="müdbard: a screenshot of the page">
+<meta property="og:image:alt" content="A müdbard board of tagged images">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="müdbard">
-<meta name="twitter:description" content="A moodboard that pulls its own palette, mixes it to mud, and sings you a verse about it.">
-<meta name="twitter:image" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/og.jpg">
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="../tokens.css">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap">
+<link rel="stylesheet" href="nav.css">
+<link rel="stylesheet" href="board.css">
 </head>
 <body>
-<header class="top">
-  <h1><a href="../" title="All design tools" aria-label="müdbard, back to all design tools">m<span class="uu" id="uu">u<i></i><i></i></span>dbard</a></h1>
-  <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a></p>
-</header>
-<main class="app">
-  <aside class="rail" aria-label="Board">
-    <section class="grp">
-      <div class="menu" id="boardMenu">
-        <button class="dd-btn" id="boardBtn" type="button"><span></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <ul class="dd-list" hidden></ul>
-      </div>
-      <input type="text" id="boardName" aria-label="Board name" maxlength="60" hidden>
-      <div class="cols3">
-        <button class="btn" id="newBoard" type="button">New</button>
-        <button class="btn" id="renBoard" type="button">Rename</button>
-        <button class="btn" id="delBoard" type="button">Delete</button>
-      </div>
-    </section>
-
-    <section class="grp">
-      <h2>Add</h2>
-      <div class="cols2">
-        <button class="btn" id="addImage" type="button">Images</button>
-        <button class="btn" id="addColor" type="button">Color</button>
-        <button class="btn" id="addNote" type="button">Note</button>
-        <button class="btn" id="addType" type="button">Type</button>
-      </div>
-      <input type="file" id="file" accept="image/*" multiple hidden>
-    </section>
-
-    <section class="grp">
-      <h2>Arrange</h2>
-      <div class="cols3">
-        <button class="btn" id="tidy" type="button">Tidy</button>
-        <button class="btn" id="byColor" type="button">By color</button>
-        <button class="btn" id="stir" type="button">Stir</button>
-      </div>
-    </section>
-
-    <section class="grp" id="palGrp">
-      <h2>Palette</h2>
-      <div class="pal" id="pal"></div>
-      <button class="mud" id="mud" type="button"><span>All of it, stirred</span><code></code></button>
-      <button class="btn" id="palAdd" type="button">Add palette to board</button>
-    </section>
-
-    <section class="grp bard">
-      <blockquote id="verse" aria-live="polite"></blockquote>
-      <button class="btn" id="again" type="button">Sing another</button>
-    </section>
-
-    <section class="grp end">
-      <div class="menu up" id="exMenu">
-        <button class="btn pri wide" id="exBtn" type="button">Export<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-        <ul class="dd-list" hidden></ul>
-      </div>
-      <button class="btn" id="openFile" type="button">Open board file</button>
-      <input type="file" id="bfile" accept=".json,.mudbard,application/json" hidden>
-    </section>
-  </aside>
-
-  <section class="stage" aria-label="Canvas">
-    <div class="bar">
-      <div class="sel" id="sel"></div>
-      <div class="view">
-        <button class="btn" id="undo" type="button">Undo</button>
-        <button class="btn" id="redo" type="button">Redo</button>
-        <button class="btn sq" id="zout" type="button" aria-label="Zoom out">−</button>
-        <button class="btn pct" id="zpct" type="button" title="Zoom to 100%">100%</button>
-        <button class="btn sq" id="zin" type="button" aria-label="Zoom in">+</button>
-        <button class="btn" id="fit" type="button">Fit</button>
-      </div>
+<nav class="nav" id="nav" aria-label="müdbard">
+  <div class="sheet"></div>
+  <a class="logo" href="./" aria-label="müdbard home">
+    <svg width="22" viewBox="0 0 162 62" fill="currentColor" aria-hidden="true"><circle cx="31" cy="31" r="31"/><circle cx="131" cy="31" r="31"/><path d="M31 24.5h100v13H31z"/></svg>
+  </a>
+  <button class="top" id="toggle" type="button" aria-expanded="false" aria-controls="about">
+    <span class="name">müdbard</span><span class="sign" aria-hidden="true"></span>
+  </button>
+  <button class="cta" id="connect" type="button">Connect</button>
+  <div class="clip">
+    <div class="about" id="about">
+      <p class="intro">A moodboard with an AI beside you. It groups and curates the inspiration you collect, and goes looking for more based on what you want.</p>
+      <section class="boards" id="boards" hidden>
+        <h2>Boards</h2>
+        <ul></ul>
+      </section>
+      <section>
+        <h2>Collect</h2>
+        <ul><li>Images</li><li>Links</li><li>Colors</li><li>Type</li><li>Notes</li><li>Screenshots</li><li>Palettes</li></ul>
+      </section>
+      <section>
+        <h2>Ask for</h2>
+        <ul><li>More like this</li><li>The opposite</li><li>Groups by feeling</li><li>A tighter edit</li><li>What’s missing</li><li>A palette</li><li>A name for it</li></ul>
+      </section>
+      <p class="legal"><a href="privacy.html">Privacy policy</a><a href="terms.html">Terms</a></p>
     </div>
-    <div class="canvas" id="canvas">
-      <div class="world" id="world"></div>
-      <div class="gx" id="gx" hidden></div><div class="gy" id="gy" hidden></div>
-      <div class="marq" id="marq" hidden></div>
-      <div class="empty" id="empty" hidden>
-        <p>Drop images here, or paste an image, a hex code or some text.</p>
-        <button class="btn" id="example" type="button">Load an example</button>
-      </div>
-      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+</nav>
+
+<main id="page">
+  <div class="canvas" id="canvas" tabindex="-1" aria-label="Board">
+    <div class="world" id="world"></div>
+    <svg class="loop" id="loop" hidden aria-hidden="true"><path/></svg>
+  </div>
+  <div class="empty" id="empty" hidden><p>Drop images here, or paste them. The plus button adds notes and colors too.</p></div>
+  <div class="dock" id="dock">
+    <div class="box" role="toolbar" aria-label="Tools">
+      <button id="select" type="button" aria-label="Select and move" title="Select (V)" aria-pressed="true"><svg viewBox="0 0 20 20"><path d="M4 3l13 6-5.6 2L9 16.6z"/></svg></button>
+      <button id="add" type="button" aria-label="Add" title="Add (A)" aria-expanded="false" aria-controls="addPop"><svg viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="15" height="15" rx="2.5"/><path d="M10 6.5v7M6.5 10h7"/></svg></button>
+      <button id="lasso" type="button" aria-label="Lasso several" title="Lasso (L)" aria-pressed="false"><svg viewBox="0 0 20 20"><path d="M6.2 13.2C3.9 12.3 2.5 10.7 2.5 8.8 2.5 5.6 5.9 3 10 3s7.5 2.6 7.5 5.8-3.4 5.8-7.5 5.800c-.8 0-1.5-.1-2.2-.2"/><circle cx="6.6" cy="13.9" r="1.7"/><path d="M6.3 15.600c.1 1-.5 1.7-1.8 2"/></svg></button>
     </div>
-  </section>
+    <div class="box" id="picked" hidden><button class="text" id="remove" type="button"></button></div>
+    <div class="box pop" id="addPop" hidden>
+      <button id="addImage" type="button">Images from your device</button>
+      <button id="addNote" type="button">Note</button>
+      <button id="addColor" type="button">Color</button>
+    </div>
+  </div>
 </main>
-<input type="color" id="picker" tabindex="-1" aria-hidden="true">
-<script type="module" src="app.js"></script>
+<footer class="fine"><a href="privacy.html">Privacy policy</a></footer>
+<div class="focus" id="focus" role="dialog" aria-modal="true" aria-label="More like this" tabindex="-1" hidden></div>
+<div class="toast" id="toast" role="status" hidden></div>
+<input id="file" type="file" accept="image/*" multiple hidden>
+
+<dialog class="dlg" id="dlg" aria-labelledby="dlgTitle">
+  <button class="x" type="button" aria-label="Close">×</button>
+  <div id="signedOut">
+    <h2 id="dlgTitle">Connect müdbard to Claude</h2>
+    <p>Sign in to keep your boards online. Then Claude can read them, group them and add to them, on the Claude plan you already have.</p>
+    <button class="main" id="google" type="button">Continue with Google</button>
+    <p id="here" hidden>Signing in only works on the public page. This is the local preview.</p>
+    <p>By continuing you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy policy</a>.</p>
+  </div>
+  <div id="signedIn" hidden>
+    <h2>Add müdbard to Claude</h2>
+    <ol><li>In Claude, open Settings, then Connectors.</li><li>Choose “Add custom connector” and paste this address.</li><li>Ask Claude to add to your board.</li></ol>
+    <div class="addr"><code id="address"></code><button class="plain" id="copy" type="button">Copy</button></div>
+    <p id="who"></p>
+    <button class="plain" id="signOut" type="button">Sign out</button>
+  </div>
+</dialog>
+<script src="nav.js"></script>
+<script type="module" src="board.js"></script>
 </body>
 </html>

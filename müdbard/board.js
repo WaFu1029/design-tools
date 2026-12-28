@@ -1,0 +1,593 @@
+import * as store from './online/store.js';
+import {sync} from './online/sync.js';
+import {CONNECTOR, API, supabase} from './online/config.js';
+import {pull, inkOn, firstTags} from './color.js';
+import {firstBoard, sample} from './samples.js';
+import {follow, find, grab} from './suggest.js';
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const btn = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
+const uid = () => crypto.randomUUID();
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const EASE = {duration: 350, easing: 'cubic-bezier(.4,0,.2,1)'};
+const GAP = 10, LABEL = 24, SEED = 2; // the sample board's version: raise it to show everyone a new one
+
+const canvas = $('canvas'), world = $('world'), page = $('page');
+let boards = [], board = null, view = {x: 0, y: 0, z: 1}, past = [], future = [], cloud = null, db = null, user = null;
+const sel = new Set(), els = new Map(), urls = new Map(), blobs = new Map();
+const byId = id => board.items.find(i => i.id === id);
+
+/* ---------- Saving and undo ---------- */
+let saveT = 0;
+const persist = b => store.put('boards', b).catch(() => toast('This browser is out of room, so the last change isn’t saved.'));
+function save() { cloud?.push(); board.at = Date.now(); clearTimeout(saveT); saveT = setTimeout(flush, 250); }
+function flush() { if (saveT) { clearTimeout(saveT); saveT = 0; persist(board); } }
+const snap = () => JSON.stringify(board.items);
+function remember(before = snap()) { delete board.sample; past.push(before); if (past.length > 100) past.shift(); future = []; }
+function changed() { save(); render(); }
+function travel(from, to) { if (!from.length || focus) return; to.push(snap()); board.items = JSON.parse(from.pop()); for (const id of sel) if (!byId(id)) sel.delete(id); hideToast(); changed(); }
+const undo = () => travel(past, future), redo = () => travel(future, past);
+/** Folds a change that isn't the person's own into the undo history, so undoing never takes it back. */
+function fold(b, put, del = []) {
+  if (b !== board) return;
+  const into = s => { const m = new Map(JSON.parse(s).map(i => [i.id, i])); for (const i of put) m.set(i.id, i); for (const id of del) m.delete(id); return JSON.stringify([...m.values()]); };
+  past = past.map(into); future = future.map(into);
+}
+
+/* ---------- Images ---------- */
+async function urlFor(src) {
+  if (!urls.has(src)) urls.set(src, (async () => { const f = await store.get('blobs', src) || await cloud?.fetch(src).catch(() => null); if (!f) { urls.delete(src); return ''; } blobs.set(src, f.blob); return URL.createObjectURL(f.blob); })());
+  return urls.get(src);
+}
+/** Shrinks big pictures to 1600px and pulls their colors. */
+async function digest(blob) {
+  const own = URL.createObjectURL(blob), img = new Image(); img.src = own;
+  try { await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(own), 1000); }
+  const iw = img.naturalWidth || 800, ih = img.naturalHeight || 800, k = Math.min(1, 1600 / Math.max(iw, ih));
+  const c = el('canvas'), t = el('canvas'); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k)); t.width = t.height = 56;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const g = t.getContext('2d', {willReadFrequently: true}); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, 56, 56);
+  const px = g.getImageData(0, 0, 56, 56).data;
+  let clear = false; for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { clear = true; break; }
+  const out = await new Promise(r => c.toBlob(r, clear ? 'image/webp' : 'image/jpeg', .88)); // Safari makes a PNG instead of WebP
+  return {blob: out, r: c.width / c.height, pal: pull(px)};
+}
+async function keepImage(blob, wide = 280) {
+  const d = await digest(blob), f = {id: uid(), blob: d.blob, at: Date.now()};
+  await store.put('blobs', f); blobs.set(f.id, f.blob); urls.set(f.id, Promise.resolve(URL.createObjectURL(f.blob)));
+  return {id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal};
+}
+/** Images Claude added arrive as plain files. Pulls their colors, and lightens the heavy ones for next time. */
+async function finishImages(b) {
+  for (const it of b.items.filter(i => i.type === 'image' && !i.pal)) try {
+    if (!await urlFor(it.src)) continue;
+    const old = blobs.get(it.src), {blob, r, pal} = await digest(old);
+    if (old.size > 6e5 && old.type !== 'image/gif' && blob.size < old.size * .8) { await store.put('blobs', {id: it.src, blob, at: Date.now()}); blobs.set(it.src, blob); cloud?.replace(it.src, blob).catch(() => {}); }
+    const now = b.items.find(i => i.id === it.id); if (!now || now.pal) continue;
+    if (Math.abs(r / now.r - 1) > .02 && Math.abs(now.w / now.h / now.r - 1) < .02) now.h = Math.round(now.w / r); // turned by its camera data
+    now.r = r; now.pal = pal; fold(b, [now]); if (b === board) render();
+    persist(b); cloud?.push();
+  } catch { /* An image that can't be read stays as it is. */ }
+}
+
+/* ---------- Tags ---------- */
+/** The shape shared with Claude's connector: up to 6 short tags in Title Case, no brackets. */
+function cleanTags(list) {
+  const out = []; if (!Array.isArray(list)) return out;
+  for (const t of list) {
+    const s = typeof t === 'string' ? t.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim().replace(/(^|[\s-])\p{Ll}/gu, c => c.toUpperCase()) : '';
+    if (s && !out.some(o => o.toLowerCase() === s.toLowerCase())) out.push(s);
+  }
+  return out.slice(0, 6);
+}
+const setTags = (it, tags) => { const t = cleanTags(tags); if (t.length) it.tags = t; else delete it.tags; return it; };
+const label = it => it.tags?.length ? `[${it.tags.join(', ')}]` : '';
+
+/* ---------- Drawing the board ---------- */
+function fill(body, it) {
+  if (it.type === 'image') {
+    let img = body.querySelector('img'); if (!img) { img = el('img'); img.alt = ''; img.draggable = false; body.append(img); }
+    if (img.dataset.src !== it.src) { img.dataset.src = it.src; if (it.pal?.[0]) body.style.background = it.pal[0].hex; urlFor(it.src).then(u => { if (u && img.dataset.src === it.src) img.src = u; }); }
+    return;
+  }
+  if (it.type === 'type') Object.assign(body.style, {color: it.hex, fontFamily: `"${it.font}", Geist, sans-serif`, fontSize: it.size + 'px'});
+  else Object.assign(body.style, {background: it.hex, color: inkOn(it.hex)});
+  if (it.type === 'color') body.replaceChildren(el('span', 'hex', it.hex)); else body.textContent = it.text;
+}
+const looks = it => `is-${it.type}${it.flip ? ' flip' : ''}${it.gray ? ' gray' : ''}`;
+function make(it) {
+  const e = el('div'), body = el('div', 'body'), grip = el('div', 'grip');
+  e.tabIndex = 0; e.setAttribute('role', 'button'); e.dataset.id = it.id; grip.dataset.grip = 1; e.append(body, el('div', 'tags'), grip); els.set(it.id, e); return e;
+}
+function render() {
+  const here = new Set(board.items.map(i => i.id));
+  for (const [id, e] of els) if (!here.has(id)) { e.remove(); els.delete(id); }
+  let prev = null;
+  for (const it of board.items) {
+    const e = els.get(it.id) || make(it), land = e.classList.contains('land');
+    e.className = `item ${looks(it)}${sel.has(it.id) ? ' sel' : ''}${land ? ' land' : ''}${focus?.it.id === it.id ? ' away' : ''}`;
+    e.style.transform = `translate(${it.x}px,${it.y}px)`; e.style.width = it.w + 'px'; e.style.height = it.h + 'px'; e.style.setProperty('--h', it.h + 'px');
+    e.children[1].textContent = label(it);
+    e.setAttribute('aria-label', [it.title || (it.type === 'note' || it.type === 'type' ? it.text.slice(0, 80) || 'Empty note' : it.type === 'color' ? it.hex : 'Image'), it.tags?.join(', ')].filter(Boolean).join('. '));
+    fill(e.firstChild, it);
+    if ((prev ? prev.nextSibling : world.firstChild) !== e) prev ? prev.after(e) : world.prepend(e);
+    prev = e;
+  }
+  $('empty').hidden = !!board.items.length;
+  $('picked').hidden = !sel.size; $('remove').textContent = `Delete ${sel.size}`; $('remove').setAttribute('aria-label', `Delete ${sel.size} selected`);
+}
+let viewT = 0;
+function drawView() {
+  const {x, y, z} = view; let s = 22 * z; while (s < 14) s *= 2;
+  world.style.transform = `translate(${x}px,${y}px) scale(${z})`; world.style.setProperty('--k', 1 / clamp(z, .85, 3));
+  canvas.style.backgroundSize = `${s}px ${s}px`; canvas.style.backgroundPosition = `${x}px ${y}px`;
+  clearTimeout(viewT); const b = board; viewT = setTimeout(() => { b.view = {...view}; if (boards.includes(b)) persist(b); }, 500);
+}
+const toWorld = (cx, cy) => ({x: (cx - view.x) / view.z, y: (cy - view.y) / view.z});
+function zoomAt(k, px = innerWidth / 2, py = innerHeight / 2) { const z = clamp(view.z * k, .08, 6), f = z / view.z; view = {x: px - (px - view.x) * f, y: py - (py - view.y) * f, z}; drawView(); }
+const box = a => ({x: Math.min(...a.map(i => i.x)), y: Math.min(...a.map(i => i.y)) - LABEL, X: Math.max(...a.map(i => i.x + i.w)), Y: Math.max(...a.map(i => i.y + i.h))});
+/** Shows everything, or with `least`, stays at least that close and lets the edges run off the screen. */
+function fit(least = 0) {
+  if (!board.items.length) { view = {x: innerWidth / 2, y: innerHeight / 2, z: 1}; return drawView(); }
+  const b = box(board.items), top = 66, h = innerHeight - top - 86, z = clamp(Math.min((innerWidth - 40) / (b.X - b.x), h / (b.Y - b.y)), Math.max(.08, least), 1);
+  view = {x: innerWidth / 2 - (b.x + b.X) / 2 * z, y: top + h / 2 - (b.y + b.Y) / 2 * z, z}; drawView();
+}
+
+/* ---------- Adding ---------- */
+/** The free place nearest to (cx, cy) for a w by h item, leaving room for tag lines. */
+function spot(w, h, cx, cy, taken) {
+  const hits = (x, y) => taken.some(i => x < i.x + i.w + GAP && x + w + GAP > i.x && y - LABEL < i.y + i.h + GAP && y + h + GAP > i.y - LABEL);
+  for (let r = 0; r < 6000; r += 24) { const n = Math.max(1, Math.round(r / 9)); for (let k = 0; k < n; k++) { const a = k / n * 6.2832, x = Math.round(cx + Math.cos(a) * r - w / 2), y = Math.round(cy + Math.sin(a) * r - h / 2); if (!hits(x, y)) return {x, y}; } }
+  return {x: cx, y: cy};
+}
+function add(list, at) {
+  if (!list.length) return [];
+  at ||= toWorld(innerWidth / 2, innerHeight / 2); remember();
+  for (const it of list) { Object.assign(it, spot(it.w, it.h, at.x, at.y, board.items)); board.items.push(it); }
+  changed(); for (const it of list) els.get(it.id).classList.add('land');
+  return list;
+}
+const countOf = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+function reveal(items) { // only move the view when something landed out of sight
+  const b = box(items), a = {x: b.x * view.z + view.x, y: b.y * view.z + view.y, X: b.X * view.z + view.x, Y: b.Y * view.z + view.y};
+  if (a.x < 0 || a.y < 56 || a.X > innerWidth || a.Y > innerHeight - 76) fit();
+}
+async function addFiles(files, at) {
+  const pics = files.filter(f => f.type.startsWith('image/')), made = []; let bad = files.length - pics.length;
+  for (const f of pics) try { const it = await keepImage(f); setTags(it, firstTags(it.pal)); it.title = f.name.replace(/\.\w+$/, '').slice(0, 200); made.push(it); } catch { bad++; }
+  if (made.length) reveal(add(made, at));
+  if (bad) toast(`${countOf(bad, 'file')} couldn’t be opened as an image.`);
+}
+const noteItem = text => ({id: uid(), type: 'note', w: 240, h: 120, text, hex: '#ffe27a'});
+async function addText(text, at) {
+  const t = text.trim(); if (!t) return;
+  if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#' + t.replace('#', '').toLowerCase()}], at));
+  if (/^https?:\/\/\S+$/.test(t)) {
+    try {
+      const got = db ? await grab(db, t) : {blob: await (await fetch(t)).blob(), page: t}, it = await keepImage(got.blob);
+      setTags(it, firstTags(it.pal)); it.from = got.page || t; return void reveal(add([it], at));
+    } catch { return toast(db ? 'No image could be read from that link. Save the picture and drop it here.' : 'That site won’t share its picture with this page. Save it and drop the file here.'); }
+  }
+  reveal(add([noteItem(t.slice(0, 5000))], at));
+}
+function remove() {
+  if (!sel.size) return; const n = sel.size; remember(); board.items = board.items.filter(i => !sel.has(i.id)); sel.clear(); changed(); canvas.focus({preventScroll: true});
+  toast(`${countOf(n, 'item')} deleted.`, {label: 'Undo', run: undo});
+}
+
+/* ---------- Pointer ---------- */
+const fingers = new Map(); let act = null, tool = 'select', space = false;
+function setTool(t) { tool = t; canvas.classList.toggle('lasso', t === 'lasso'); for (const id of ['select', 'lasso']) $(id).setAttribute('aria-pressed', id === t); addMenu(false); }
+function stopAct(undoIt) {
+  if (act?.moved && undoIt && act.before) { board.items = JSON.parse(act.before); render(); }
+  act = null; $('loop').hidden = true; canvas.classList.remove('pan');
+}
+const span = () => { const [a, b] = [...fingers.values()]; return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1}; };
+canvas.addEventListener('pointerdown', e => {
+  if (e.button > 1) return;
+  addMenu(false); fingers.set(e.pointerId, {x: e.clientX, y: e.clientY}); canvas.setPointerCapture(e.pointerId);
+  if (fingers.size === 2) { stopAct(true); act = {k: 'pinch', ...span()}; return; }
+  if (fingers.size > 2) return;
+  const at = {sx: e.clientX, sy: e.clientY, moved: false}, id = e.target.closest?.('.item')?.dataset.id, it = id && byId(id);
+  if (e.button === 1 || space) { e.preventDefault(); act = {...at, k: 'pan', vx: view.x, vy: view.y}; canvas.classList.add('pan'); }
+  else if (tool === 'lasso') act = {...at, k: 'lasso', pts: [[e.clientX, e.clientY]], keep: e.shiftKey};
+  else if (it) act = {...at, k: e.target.dataset.grip ? 'size' : 'move', id, w: it.w, h: it.h, size: it.size, shift: e.shiftKey, before: snap()};
+  else act = {...at, k: 'pan', vx: view.x, vy: view.y, empty: !e.shiftKey};
+});
+canvas.addEventListener('pointermove', e => {
+  if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+  if (!act) return;
+  if (act.k === 'pinch') { if (fingers.size < 2) return; const s = span(); view.x += s.x - act.x; view.y += s.y - act.y; zoomAt(s.d / act.d, s.x, s.y); Object.assign(act, s); return; }
+  const dx = e.clientX - act.sx, dy = e.clientY - act.sy;
+  if (!act.moved) {
+    if (Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 8 : 4)) return;
+    act.moved = true;
+    if (act.k === 'pan') canvas.classList.add('pan');
+    if (act.k === 'move' || act.k === 'size') {
+      if (!sel.has(act.id) || act.k === 'size') { if (!act.shift) sel.clear(); sel.add(act.id); }
+      const on = i => sel.has(i.id); board.items = [...board.items.filter(i => !on(i)), ...board.items.filter(on)]; // what you hold is on top
+      act.from = new Map(board.items.filter(on).map(i => [i.id, {x: i.x, y: i.y}])); render();
+    }
+  }
+  if (act.k === 'pan') { view.x = act.vx + dx; view.y = act.vy + dy; drawView(); }
+  else if (act.k === 'move') { for (const [id, p] of act.from) { const i = byId(id); if (i) { i.x = Math.round(p.x + dx / view.z); i.y = Math.round(p.y + dy / view.z); } } render(); }
+  else if (act.k === 'size') {
+    const i = byId(act.id); if (!i) return; const w = act.w + dx / view.z, h = act.h + dy / view.z;
+    if (i.type === 'image' || i.type === 'type') { const f = clamp(Math.max(w / act.w, h / act.h), 40 / Math.min(act.w, act.h), 2e4 / Math.max(act.w, act.h)); i.w = Math.round(act.w * f); i.h = Math.round(act.h * f); if (act.size) i.size = clamp(act.size * f, 4, 2000); }
+    else { i.w = clamp(Math.round(w), 60, 2e4); i.h = clamp(Math.round(h), 40, 2e4); }
+    render();
+  } else if (act.k === 'lasso') { act.pts.push([e.clientX, e.clientY]); $('loop').hidden = false; $('loop').firstElementChild.setAttribute('d', 'M' + act.pts.map(p => p.join(' ')).join('L') + 'Z'); }
+});
+function inside([x, y], pts) { let on = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [a, b] = pts[i], [c, d] = pts[j]; if (b > y !== d > y && x < (c - a) * (y - b) / (d - b) + a) on = !on; } return on; }
+function up(e) {
+  if (!fingers.delete(e.pointerId)) return;
+  const a = act; if (!a) return;
+  if (a.k === 'pinch') { if (!fingers.size) act = null; return; }
+  if (e.type === 'pointercancel') return stopAct(true);
+  stopAct();
+  if (a.k === 'lasso') {
+    if (!a.keep) sel.clear();
+    if (a.moved) for (const i of board.items) { let n = 0; for (const u of [.15, .5, .85]) for (const v of [.15, .5, .85]) if (inside([(i.x + i.w * u) * view.z + view.x, (i.y + i.h * v) * view.z + view.y], a.pts)) n++; if (n > 3) sel.add(i.id); }
+    if (sel.size) setTool('select'); return render();
+  }
+  if (a.k === 'move' || a.k === 'size') {
+    if (a.moved) { remember(a.before); return changed(); }
+    if (a.shift) { sel.has(a.id) ? sel.delete(a.id) : sel.add(a.id); return render(); }
+    sel.clear(); render(); if (byId(a.id)) openFocus(byId(a.id));
+  } else if (!a.moved && a.empty && sel.size) { sel.clear(); render(); }
+}
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', e => {
+  e.preventDefault(); const u = e.deltaMode ? 16 : 1;
+  if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-clamp(e.deltaY * u, -60, 60) * .01), e.clientX, e.clientY);
+  else { view.x -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * u; view.y -= e.shiftKey && !e.deltaX ? 0 : e.deltaY * u; drawView(); }
+}, {passive: false});
+let pinch = 1; // Safari on a trackpad
+canvas.addEventListener('gesturestart', e => { e.preventDefault(); pinch = 1; });
+canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (fingers.size) return; zoomAt(e.scale / pinch, e.clientX, e.clientY); pinch = e.scale; });
+canvas.addEventListener('focusin', e => { // tabbing to something off screen brings it into view
+  canvas.scrollTo(0, 0); const it = e.target.matches('.item:focus-visible') && byId(e.target.dataset.id); if (!it) return;
+  const x = (it.x + it.w / 2) * view.z + view.x, y = (it.y + it.h / 2) * view.z + view.y;
+  if (x < 0 || y < 60 || x > innerWidth || y > innerHeight - 80) { view.x += innerWidth / 2 - x; view.y += innerHeight / 2 - y; drawView(); }
+});
+
+/* ---------- Keys, paste, drop ---------- */
+const typing = e => e.target.matches?.('input,textarea') || $('dlg').open;
+addEventListener('keydown', e => {
+  if (typing(e)) return;
+  const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey, it = e.target.closest?.('.item');
+  if (e.key === 'Escape' && !$('nav').classList.contains('open')) { if (focus) closeFocus(); else if (!$('addPop').hidden) { addMenu(false); $('add').focus(); } else if (act) stopAct(true); else { sel.clear(); setTool('select'); render(); } return; }
+  if (focus) return;
+  if (cmd && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if (cmd && k === 'y') { e.preventDefault(); redo(); }
+  else if (cmd && k === 'a') { e.preventDefault(); board.items.forEach(i => sel.add(i.id)); render(); }
+  else if (cmd && (k === '=' || k === '+')) { e.preventDefault(); zoomAt(1.25); }
+  else if (cmd && k === '-') { e.preventDefault(); zoomAt(.8); }
+  else if (cmd && k === '0') { e.preventDefault(); fit(); }
+  else if (cmd || e.altKey) return;
+  else if (e.key === 'Delete' || e.key === 'Backspace') { if (it && !sel.size) sel.add(it.dataset.id); remove(); }
+  else if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFocus(byId(it.dataset.id)); }
+  else if (e.key === ' ' && !e.target.closest('button,a')) { e.preventDefault(); space = true; }
+  else if (/^arrow/.test(k) && (sel.size || it)) {
+    e.preventDefault(); if (!sel.size) sel.add(it.dataset.id); if (!e.repeat) remember(); const d = e.shiftKey ? 10 : 1;
+    for (const i of board.items) if (sel.has(i.id)) { i.x += k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0; i.y += k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; } changed();
+  } else if (k === 'v') setTool('select'); else if (k === 'l') setTool('lasso'); else if (k === 'a') { e.preventDefault(); addMenu(true); }
+});
+addEventListener('keyup', e => { if (e.key === ' ') space = false; }); addEventListener('blur', () => { space = false; });
+addEventListener('paste', e => {
+  if (typing(e) || focus) return; const files = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain');
+  if (files.length) addFiles(files); else if (text) addText(text);
+});
+addEventListener('dragover', e => { e.preventDefault(); if (!focus) canvas.classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) canvas.classList.remove('drop'); });
+addEventListener('drop', e => {
+  e.preventDefault(); canvas.classList.remove('drop'); if (focus) return;
+  const at = toWorld(e.clientX, e.clientY), files = [...e.dataTransfer.files], text = e.dataTransfer.getData('text/uri-list').split('\n')[0] || e.dataTransfer.getData('text/plain');
+  if (files.length) addFiles(files, at); else if (text) addText(text, at);
+});
+
+/* ---------- Toolbar ---------- */
+function addMenu(open) { $('addPop').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('addImage').focus({preventScroll: true}); }
+$('select').onclick = () => setTool('select'); $('lasso').onclick = () => setTool(tool === 'lasso' ? 'select' : 'lasso');
+$('add').onclick = () => addMenu($('addPop').hidden);
+$('addImage').onclick = () => { addMenu(false); $('file').click(); };
+$('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+$('addNote').onclick = () => { addMenu(false); const a = add([noteItem('')]); reveal(a); openFocus(a[0]); };
+$('addColor').onclick = () => { addMenu(false); const a = add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#2340e8'}]); reveal(a); openFocus(a[0]); };
+$('remove').onclick = remove;
+
+/* ---------- Focus view ---------- */
+let focus = null; // {it, hero, spots, ask, foot}
+const used = () => new Set(board.items.flatMap(i => [i.title, i.from].filter(Boolean)));
+const small = () => innerWidth < 720;
+function layout() {
+  const {it, hero, ask, spots} = focus, W = innerWidth, H = innerHeight, tiny = small(), cx = W / 2, cy = H * (tiny ? .42 : .47);
+  const k = Math.min((tiny ? W * .56 : Math.min(400, W * .34)) / it.w, Math.min(400, H * (tiny ? .3 : .4)) / it.h, it.type === 'image' ? 3 : 1.6);
+  const w = Math.round(it.w * k), h = Math.round(it.h * k), a = Math.max(w / 2, 90), b = h / 2;
+  Object.assign(hero.style, {left: cx - w / 2 + 'px', top: cy - b + 'px', width: w + 'px', height: h + 'px'});
+  if (it.type === 'type') hero.querySelector('.body').style.fontSize = it.size * k + 'px';
+  ask.style.left = cx + 'px'; ask.style.top = cy + b + 22 + 'px';
+  const at = tiny ? [[-W * .23, -b - 62], [W * .23, -b - 104], [-W * .23, b + 148], [W * .23, b + 190]]
+    : [[-20, -b - 84], [-a - 170, -b * .5 - 10], [a + 190, -b * .55 - 20], [-Math.max(a, 150) - 130, b + 26], [Math.max(a, 150) + 150, b + 40]];
+  const s = focus.s = tiny ? 84 : clamp(Math.min(W * .1, H * .15), 92, 136), edge = s * 1.25;
+  spots.forEach((p, i) => { p.x = clamp(cx + at[i][0], edge, W - edge); p.y = clamp(cy + at[i][1], 80, H - 50); p.e.style.left = p.x + 'px'; p.e.style.top = p.y + 'px'; if (p.on) fan(p); });
+}
+function openFocus(it) {
+  if (focus) return;
+  const root = $('focus'), hero = el('div', `hero ${looks(it)}`), body = el('div', 'body'); fill(body, it); hero.append(body);
+  const from = els.get(it.id).getBoundingClientRect();
+  focus = {it, hero, spots: [], before: snap()};
+  if (it.type === 'note' || it.type === 'type') {
+    if (it.type === 'note') { const t = el('textarea'); t.value = it.text; t.placeholder = 'Write a note'; t.maxLength = 5000; t.setAttribute('aria-label', 'Note'); body.textContent = ''; t.oninput = () => { focus.it.text = t.value; focus.edited = true; }; body.append(t); }
+  } else if (it.type === 'color') { const c = el('input'); c.type = 'color'; c.value = it.hex; c.setAttribute('aria-label', 'Change color'); c.oninput = () => { const {it} = focus; it.hex = c.value; focus.edited = true; body.style.background = it.hex; body.style.color = inkOn(it.hex); body.querySelector('.hex').textContent = it.hex; }; body.append(c); }
+  hero.append(tagLine());
+  const ask = focus.ask = el('div', 'ask'), form = el('form'), input = el('input'), go = btn('go', null), foot = focus.foot = el('p', 'foot');
+  input.placeholder = 'Or describe...'; input.setAttribute('aria-label', 'Describe what you want'); input.maxLength = 80; input.enterKeyHint = 'search';
+  go.type = 'submit'; go.setAttribute('aria-label', 'Find'); go.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2.5"/><path d="M13.5 6.5v4H7M9 8l-2.5 2.5L9 13"/></svg>';
+  form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (q) describe(q); };
+  form.append(input, go); foot.setAttribute('role', 'status'); ask.append(form, foot); root.replaceChildren(hero, ask);
+  sources(); offer();
+  root.hidden = false; root.classList.remove('out'); document.body.classList.add('focusing'); page.inert = true; els.get(it.id).classList.add('away');
+  layout();
+  const to = hero.getBoundingClientRect();
+  if (!calm.matches) hero.animate([{transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width},${from.height / to.height})`}, {transform: 'none'}], EASE);
+  (it.type === 'note' && !it.text ? hero.querySelector('textarea') : root).focus({preventScroll: true});
+}
+function closeFocus() {
+  if (!focus) return; const {it, hero, before, edited} = focus, root = $('focus'), e = els.get(it.id);
+  document.activeElement?.blur?.(); // lets an open tag field save itself first
+  if (it.type === 'note' && !it.text.trim() && board.items.includes(it)) { focus = null; remember(before); board.items = board.items.filter(i => i !== it); changed(); }
+  else { focus = null; if (edited) { remember(before); changed(); } }
+  clearTimeout(overT); page.inert = false; root.classList.add('out'); document.body.classList.remove('focusing'); e.focus({preventScroll: true});
+  const done = () => { e.classList.remove('away'); if (!focus) { root.hidden = true; root.replaceChildren(); } };
+  if (calm.matches || !e.isConnected) return done();
+  const a = hero.getBoundingClientRect(), b = e.getBoundingClientRect();
+  hero.animate([{transform: 'none'}, {transform: `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${b.width / a.width},${b.height / a.height})`}], {...EASE, fill: 'forwards'}).finished.then(done, done);
+}
+/** Commits one change made in the focus view as its own undo step, along with any typing before it. */
+function step(run) { remember(focus.before); focus.edited = false; run(); changed(); focus.before = snap(); }
+
+function tagLine() {
+  const b = btn('name-tags', label(focus.it) || '[Add tags]', () => {
+    const {it} = focus; // read when clicked, since undo swaps the item for an older copy
+    const f = el('input', 'name-tags'); f.value = (it.tags || []).join(', '); f.placeholder = 'Up to 6 tags, with commas'; f.setAttribute('aria-label', 'Tags, separated by commas');
+    let done = false;
+    const end = keep => { if (done) return; done = true; const had = label(it); if (keep) { const next = cleanTags(f.value.split(',')); if (`[${next.join(', ')}]` !== (had || '[]')) step(() => setTags(it, next)); } f.replaceWith(tagLine()); if (focus && label(it) !== had) { offer(); layout(); } };
+    f.onblur = () => end(true); f.onkeydown = e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(e.key === 'Enter'); focus?.hero.querySelector('.name-tags').focus(); } };
+    b.replaceWith(f); f.focus(); f.select();
+  });
+  b.title = 'Edit tags'; return b;
+}
+const link = (text, href) => { const a = el('a', '', text); a.href = href; a.target = '_blank'; a.rel = 'noopener'; return a; };
+/** The line under the input: where pictures come from. Pixabay asks for this to be shown. */
+function sources() {
+  const {foot, it} = focus; foot.replaceChildren();
+  if (it.from) foot.append('This image: ', link(it.credit || new URL(it.from).hostname.replace(/^www\./, ''), it.from), '. ');
+  if (db) foot.append('Pictures from ', link('Pixabay', 'https://pixabay.com/'), ', logos from ', link('Simple Icons', 'https://simpleicons.org/'));
+  else foot.append('Showing sample pieces. ', btn('', 'Sign in', () => $('dlg').showModal()), ' to search.');
+}
+function offer() {
+  for (const p of focus.spots) p.e.remove();
+  focus.spots = follow(focus.it, used(), small() ? 4 : 5, db).map((t, i) => makeSpot(t, i));
+}
+let overT = 0;
+function makeSpot(text, i) {
+  const p = {text, e: el('div', 'spot'), tiles: [], on: false, pinned: false}, tag = el('div', 'tag');
+  p.word = btn('word', `[${text}]`, () => { p.pinned = !p.pinned || !p.on; p.pinned ? pick(p) : drop(p); });
+  p.word.setAttribute('aria-expanded', false);
+  p.plus = btn('plus', null, () => addAll(p)); p.plus.append(el('i', '', '+')); p.plus.setAttribute('aria-label', `Add ${text} pictures to the board`); p.plus.title = 'Add these to the board';
+  tag.style.animationDelay = 120 + i * 45 + 'ms'; tag.append(p.word, p.plus); p.e.append(tag);
+  p.e.onpointerenter = e => { if (e.pointerType !== 'mouse') return; clearTimeout(overT); overT = setTimeout(() => pick(p), p.on ? 0 : db ? 250 : 60); };
+  p.e.onpointerleave = e => { if (e.pointerType !== 'mouse') return; clearTimeout(overT); if (!p.pinned) overT = setTimeout(() => drop(p), 140); };
+  $('focus').append(p.e); return p;
+}
+function drop(p) {
+  if (!p.on) return; p.on = p.pinned = false; p.e.classList.remove('on'); p.word.setAttribute('aria-expanded', false); p.e.querySelector('.none')?.remove();
+  for (const t of p.tiles) { t.e.style.transform = 'translate(-50%,-50%) scale(.5)'; t.e.style.opacity = 0; setTimeout(() => t.e.remove(), 350); } p.tiles = [];
+}
+const trouble = e => e instanceof TypeError || !e?.message ? 'The search didn’t answer. Try again in a moment.' : e.message; // the search writes its own reasons
+const load = p => p.load ||= find(p.text, used(), 4, db).catch(e => { p.load = null; throw e; });
+async function pick(p) {
+  if (!focus?.spots.includes(p) || p.on) return;
+  for (const o of focus.spots) if (o !== p) drop(o);
+  p.on = true; p.e.classList.add('on'); p.word.setAttribute('aria-expanded', true);
+  let list; try { list = await load(p); } catch (e) { if (p.on) say(p, trouble(e)); return; }
+  if (!p.on || p.tiles.length || !focus?.spots.includes(p)) return;
+  if (!list.length) return say(p, db ? 'Nothing found for this.' : 'No sample pieces left for this.');
+  p.tiles = list.map(pic => {
+    const e = btn('tile', null, () => addSome(p, [pic])), img = el('img'); img.alt = ''; img.src = pic.url; img.draggable = false; e.append(img);
+    e.setAttribute('aria-label', `Add ${pic.title || pic.key} to the board`); e.title = pic.credit ? `Add this. By ${pic.credit}` : 'Add this one';
+    e.style.transform = 'translate(-50%,-50%) scale(.5)'; e.style.opacity = 0; p.e.prepend(e); return {e, pic};
+  });
+  p.e.offsetWidth; fan(p);
+}
+function say(p, text) { p.e.querySelector('.none')?.remove(); p.e.append(el('div', 'none', text)); }
+/** Two by two behind the tag, overlapping, kept on the screen. */
+function fan(p) {
+  const s = focus.s, at = p.tiles.length === 1 ? [[0, -.72]] : [[-.5, -.62], [.46, -.72], [-.42, .55], [.55, .5]];
+  const dy = Math.max(0, 64 + s * 1.25 - p.y) - Math.max(0, p.y + s * 1.1 - innerHeight); // nudge away from the bar and the bottom edge
+  p.tiles.forEach(({e, pic}, i) => {
+    const r = pic.w / pic.h, w = clamp(s * Math.sqrt(r), s * .7, s * 1.45), h = w / r;
+    Object.assign(e.style, {width: w + 'px', height: h + 'px', opacity: 1, transitionDelay: i * 30 + 'ms', transform: `translate(${at[i][0] * s - w / 2}px,${at[i][1] * s + dy - h / 2}px)`});
+  });
+}
+async function addAll(p) { p.pinned = true; await pick(p); let list = []; try { list = await load(p); } catch { return; } if (list.length) addSome(p, list); }
+async function addSome(p, pics) {
+  if (p.busy) return; p.busy = p.plus.disabled = true; const {it} = focus, b = board, db0 = db;
+  const made = (await Promise.all(pics.map(async pic => {
+    try {
+      const n = await keepImage(pic.blob || (await grab(db0, pic.full)).blob, pic.w); setTags(n, pic.tags); n.title = (pic.title || pic.key).slice(0, 200);
+      if (pic.page) { n.from = pic.page; if (pic.credit) n.credit = String(pic.credit).slice(0, 200); } return n;
+    } catch { return null; }
+  }))).filter(Boolean);
+  p.busy = p.plus.disabled = false; if (board !== b) return;
+  if (!made.length) return toast('Those pictures couldn’t be fetched. Try again in a moment.');
+  const starts = new Map(p.tiles.map(t => [t.pic, t.e.getBoundingClientRect()])), put = () => add(made, {x: it.x + it.w / 2, y: it.y + it.h / 2});
+  if (focus?.it === it) { if (focus.edited) step(() => {}); put(); focus.before = snap(); } else put();
+  // Each picture flies from the fan to its place on the board.
+  if (!calm.matches && focus) pics.forEach((pic, i) => {
+    const a = starts.get(pic), e = els.get(made[i]?.id); if (!a || !e || made.length !== pics.length) return; const z = e.getBoundingClientRect(), g = el('img'); g.src = pic.url;
+    Object.assign(g.style, {position: 'absolute', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', transformOrigin: '0 0', borderRadius: '4px', pointerEvents: 'none', zIndex: 4}); $('focus').append(g);
+    g.animate([{transform: 'none', opacity: 1}, {transform: `translate(${z.left - a.left}px,${z.top - a.top}px) scale(${z.width / a.width},${z.height / a.height})`, opacity: .1}], {...EASE, duration: 550}).finished.finally(() => g.remove());
+  });
+  toast(`${countOf(made.length, 'picture')} added to the board.`, {label: 'Undo', run: () => { if (focus) { if (focus.edited) step(() => {}); const f = focus; focus = null; undo(); if (!byId(f.it.id)) return location.reload(); focus = f; f.it = byId(f.it.id); f.before = snap(); render(); refresh(p); } else undo(); }});
+  refresh(p);
+}
+/** After adding, a tag shows what is left. One with nothing left makes room for another. */
+async function refresh(p) {
+  if (!focus?.spots.includes(p)) return;
+  drop(p); p.load = null; const list = await load(p).catch(() => []); if (list.length || !focus?.spots.includes(p)) return;
+  const next = follow(focus.it, used(), 40, db).find(t => !focus.spots.some(o => o.text === t)), i = focus.spots.indexOf(p); p.e.remove();
+  if (next) focus.spots[i] = makeSpot(next, 0); else focus.spots.splice(i, 1); layout();
+}
+/** A description becomes a tag of its own, already open, in the top place. */
+async function describe(q) {
+  const p = {text: q}; focus.foot.textContent = 'Looking...'; const f = focus;
+  let list; try { list = await load(p); } catch (e) { if (focus === f) f.foot.textContent = trouble(e); return; }
+  if (focus !== f) return;
+  if (!list.length) { f.foot.textContent = db ? `Nothing found for “${q}”. Try fewer words.` : `No sample pieces match “${q}”. Try “retro” or “botanical”.`; return; }
+  sources(); for (const o of f.spots) drop(o); f.spots[0]?.e.remove(); const s = f.spots[0] = makeSpot(q, 0); s.load = p.load; layout(); s.pinned = true; pick(s);
+}
+$('focus').addEventListener('click', e => { if (e.target !== $('focus')) return; const p = focus?.spots.find(p => p.pinned); p ? drop(p) : closeFocus(); });
+$('focus').addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.matches('textarea,.ask input')) { e.stopPropagation(); closeFocus(); } });
+$('focus').addEventListener('focusin', () => $('focus').scrollTo(0, 0));
+addEventListener('resize', () => { if (focus) { if (focus.spots.length > 4 && small()) offer(); layout(); } });
+
+/* ---------- Boards ---------- */
+function show(b) {
+  if (focus) closeFocus(); flush(); stopAct(); board = b; past = []; future = []; sel.clear(); els.forEach(e => e.remove()); els.clear();
+  render(); if (b.view && Number.isFinite(b.view.z)) { view = {...b.view}; drawView(); } else fit(b.sample && !small() ? .7 : b.sample ? .55 : 0);
+  try { localStorage.setItem('mudbard', b.id); } catch {} listBoards(); finishImages(b);
+}
+function listBoards() {
+  $('boards').hidden = boards.length < 2;
+  $('boards').querySelector('ul').replaceChildren(...boards.map(b => { const li = el('li'), x = btn('', b.name, () => { if (b !== board) show(b); $('toggle').click(); }); x.setAttribute('aria-current', b === board); li.append(x); return li; }));
+  $('boards').querySelector('ul').style.gridTemplateRows = `repeat(${Math.ceil(boards.length / 2)},auto)`;
+}
+const byName = () => boards.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
+function newBoard(name, items = [], extra) { const b = {id: uid(), name, items, at: Date.now(), ...extra}; boards.push(b); byName(); show(b); save(); return b; }
+async function sampleBoard() {
+  const items = await Promise.all(firstBoard.map(async ({name, x, y}) => { const s = await sample(name); return {...setTags(await keepImage(s.blob, s.w), s.tags), h: s.h, x, y, title: name}; }));
+  return newBoard('Sample board', items, {sample: SEED});
+}
+/** Everything that comes from outside passes through here before it touches the page. */
+function clean(i) {
+  const num = (v, a, b) => { if (!Number.isFinite(v)) throw 0; return clamp(v, a, b); }, hex = v => /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : '#888888';
+  try {
+    const o = {id: String(i.id), type: i.type, x: num(i.x, -1e6, 1e6), y: num(i.y, -1e6, 1e6), w: num(i.w, 4, 2e4), h: num(i.h, 4, 2e4)};
+    if (typeof i.group === 'string' && i.group) o.group = i.group.slice(0, 60);
+    setTags(o, i.tags);
+    if (i.type === 'image') {
+      Object.assign(o, {src: String(i.src), r: num(i.r, .01, 100)});
+      if (Array.isArray(i.pal)) o.pal = i.pal.slice(0, 12).map(c => ({hex: hex(c.hex), w: num(c.w, 0, 1e9)}));
+      for (const k of ['gray', 'flip']) if (typeof i[k] === 'boolean') o[k] = i[k];
+      for (const k of ['title', 'credit']) if (typeof i[k] === 'string') o[k] = i[k].slice(0, 200);
+      if (/^https?:\/\//.test(i.from) && URL.canParse(i.from)) o.from = String(i.from).slice(0, 2000);
+    } else if (i.type === 'color') o.hex = hex(i.hex);
+    else if (i.type === 'note' || i.type === 'type') {
+      o.text = String(i.text ?? '').slice(0, 5000); o.hex = hex(i.hex);
+      if (i.type === 'type') { o.font = String(i.font || 'Geist').replace(/["\\\n]/g, '').slice(0, 60); o.size = num(i.size, 4, 2000); if (i.head) o.head = true; }
+    } else return null;
+    return o;
+  } catch { return null; }
+}
+
+/* ---------- Signing in and saving online ---------- */
+let wanted = '';
+const readHash = () => { const m = location.hash.match(/^#board=([0-9a-f-]{36})$/); if (m) { wanted = m[1]; history.replaceState(null, '', location.pathname + location.search); } return !!m; };
+/** Opens the board a link asked for, once it is here. */
+function openWanted(last) {
+  const b = wanted && boards.find(x => x.id === wanted);
+  if (b) { wanted = ''; if (b !== board) show(b); return true; }
+  if (!wanted || !last) return;
+  if (user) { wanted = ''; toast('That board isn’t in this account.'); } else { toast('Sign in to open that board.'); if (!$('dlg').open) $('dlg').showModal(); }
+}
+/** Takes a board off this device without touching the online copy. */
+async function forget(id) {
+  const b = boards.find(x => x.id === id); if (!b) return;
+  if (b === board) { if (focus) closeFocus(); clearTimeout(saveT); saveT = 0; clearTimeout(viewT); }
+  boards = boards.filter(x => x !== b); await store.del('boards', id);
+  if (b === board) { if (boards.length) show(boards[0]); else newBoard('Board 1'); } listBoards();
+}
+const forgetAccount = async () => { for (const b of await store.all('bases')) { await forget(b.id); await store.del('bases', b.id); } };
+async function signedIn(client, who) {
+  user = who; db = client; account();
+  let was = null; try { was = localStorage.getItem('mudbard-user'); localStorage.setItem('mudbard-user', who.id); } catch {}
+  if (was && was !== who.id) await forgetAccount();
+  let live = false;
+  cloud = sync(client, who.id, {
+    boards: () => boards, clean,
+    async set(b) { boards = boards.filter(x => x.id !== b.id); boards.push(b); byName(); listBoards(); await persist(b); if (live && !openWanted()) toast(`New board: “${b.name}”.`, {label: 'Open', run: () => show(b)}); },
+    async drop(id) { const b = boards.find(x => x.id === id); await forget(id); if (b && live) toast(`“${b.name}” was deleted on another device.`); },
+    took(b, {put, del}, z) {
+      let fresh = 0;
+      for (const n of put) { const i = b.items.find(x => x.id === n.id); if (i) { for (const k of Object.keys(i)) if (!(k in n)) delete i[k]; Object.assign(i, n); } else { b.items.push(n); fresh++; } }
+      if (b === board && focus && del.includes(focus.it.id)) closeFocus();
+      b.items = b.items.filter(i => !del.includes(i.id)).map((i, n) => [z(i.id), n, i]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
+      listBoards(); if (b !== board) return void persist(b);
+      fold(b, put, del); for (const id of del) sel.delete(id); if (focus && !focus.edited) focus.before = snap();
+      persist(b); render(); finishImages(b); cloud?.push();
+      if (fresh && live) toast(fresh > 1 ? `${fresh} new things on this board.` : 'Something new on this board.', focus ? null : {label: 'Show all', run: () => fit()});
+    },
+    async first(count) { const s = boards.find(b => b.sample); if (s && count) await forget(s.id); else if (s) delete s.sample; live = true; },
+    stuck: m => toast(m),
+  });
+  await cloud.start(); openWanted(true);
+}
+function account() { $('signedOut').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; if (focus) { sources(); offer(); layout(); } }
+// Google sends people back to the public page only, so signing in from a preview would strand them there.
+const preview = ['127.0.0.1', 'localhost'].includes(location.hostname) && !API.startsWith('http://127.');
+$('google').disabled = preview; $('here').hidden = !preview;
+$('connect').onclick = () => $('dlg').showModal();
+$('dlg').onclick = e => { if (e.target === $('dlg') || e.target.closest('.x')) $('dlg').close(); };
+$('google').onclick = async () => {
+  $('google').disabled = true; flush(); if (wanted) try { sessionStorage.setItem('mudbard-wanted', wanted); } catch {}
+  try { const {error} = await (await supabase()).auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}}); if (error) throw error; }
+  catch { $('google').disabled = false; $('dlg').close(); toast('Signing in didn’t start. Check your connection and try again.'); }
+};
+$('signOut').onclick = async () => {
+  if (focus) closeFocus(); flush(); $('signOut').disabled = true;
+  const safe = await cloud?.flush(); $('signOut').disabled = false;
+  if (safe === false) return toast('Some changes aren’t saved online yet. Check your connection, then sign out again.');
+  await cloud?.stop(); const client = db; cloud = user = db = null; await client?.auth.signOut({scope: 'local'});
+  await forgetAccount(); try { localStorage.removeItem('mudbard-user'); } catch {}
+  $('google').disabled = preview; account(); $('dlg').close(); toast('Signed out. Your boards are in your account.');
+};
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(CONNECTOR); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000); } catch { getSelection().selectAllChildren($('address')); } };
+addEventListener('hashchange', () => { if (readHash()) openWanted(true); });
+async function resume() {
+  const q = new URLSearchParams(location.search), back = q.has('code'), no = q.get('error_description');
+  if (no) { history.replaceState(null, '', location.pathname); toast(q.get('error') === 'access_denied' ? 'Signing in was cancelled.' : 'Signing in didn’t work. Try again.'); }
+  try { const w = sessionStorage.getItem('mudbard-wanted'); if (w) { wanted ||= w; sessionStorage.removeItem('mudbard-wanted'); } } catch {}
+  let had = false; try { had = Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); } catch {}
+  if (!had && !back) return void openWanted(true);
+  try {
+    const client = await supabase(), {data} = await client.auth.getSession();
+    if (back) history.replaceState(null, '', location.pathname);
+    if (data.session) await signedIn(client, data.session.user); else { if (back) toast('Signing in didn’t work. Try again.'); openWanted(true); }
+  } catch (e) { console.warn(e); toast('Your online boards can’t be reached right now. Changes stay in this browser until they can.'); }
+}
+
+/* ---------- Toast ---------- */
+let toastT = 0;
+function hideToast() { clearTimeout(toastT); $('toast').hidden = true; }
+function toast(msg, action) {
+  const t = $('toast'); t.replaceChildren(el('span', '', msg)); t.classList.toggle('low', !!focus);
+  if (action) t.append(btn('', action.label, () => { hideToast(); action.run(); }));
+  t.hidden = false; clearTimeout(toastT); toastT = setTimeout(hideToast, action ? 9000 : 4500);
+}
+
+/* ---------- Start ---------- */
+addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
+await store.open();
+boards = await store.all('boards').catch(() => []);
+for (const b of boards.filter(b => b.sample && b.sample !== SEED)) { boards = boards.filter(x => x !== b); await store.del('boards', b.id); } // an older sample nobody touched
+byName(); readHash(); account();
+let last = null, seen = false; try { last = localStorage.getItem('mudbard'); seen = +localStorage.getItem('mudbard-seed') >= SEED; } catch {}
+if (boards.length && (seen || localStorage.getItem('mudbard-user'))) show(boards.find(b => b.id === last) || boards[0]); else await sampleBoard();
+try { localStorage.setItem('mudbard-seed', SEED); } catch {}
+if (!store.persistent) toast('This browser isn’t saving boards, so they’ll be gone when you close the page.');
+store.sweep().catch(() => {});
+resume();
