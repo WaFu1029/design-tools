@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>müdbard</title>
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="description" content="A moodboard that pulls its own palette, mixes it to mud, and sings you a verse about it.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Design tools">
+<meta property="og:title" content="müdbard">
+<meta property="og:description" content="A moodboard that pulls its own palette, mixes it to mud, and sings you a verse about it.">
+<meta property="og:url" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/">
+<meta property="og:image" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="müdbard: a screenshot of the page">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="müdbard">
+<meta name="twitter:description" content="A moodboard that pulls its own palette, mixes it to mud, and sings you a verse about it.">
+<meta name="twitter:image" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/og.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1><a href="../" title="All design tools" aria-label="müdbard, back to all design tools">m<span class="uu" id="uu">u<i></i><i></i></span>dbard</a></h1>
+</header>
+<main class="app">
+  <aside class="rail" aria-label="Board">
+    <section class="grp">
+      <div class="menu" id="boardMenu">
+        <button class="dd-btn" id="boardBtn" type="button"><span></span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <ul class="dd-list" hidden></ul>
+      </div>
+      <input type="text" id="boardName" aria-label="Board name" maxlength="60" hidden>
+      <div class="cols3">
+        <button class="btn" id="newBoard" type="button">New</button>
+        <button class="btn" id="renBoard" type="button">Rename</button>
+        <button class="btn" id="delBoard" type="button">Delete</button>
+      </div>
+    </section>
+
+    <section class="grp">
+      <h2>Add</h2>
+      <div class="cols2">
+        <button class="btn" id="addImage" type="button">Images</button>
+        <button class="btn" id="addColor" type="button">Color</button>
+        <button class="btn" id="addNote" type="button">Note</button>
+        <button class="btn" id="addType" type="button">Type</button>
+      </div>
+      <input type="file" id="file" accept="image/*" multiple hidden>
+    </section>
+
+    <section class="grp">
+      <h2>Arrange</h2>
+      <div class="cols3">
+        <button class="btn" id="tidy" type="button">Tidy</button>
+        <button class="btn" id="byColor" type="button">By color</button>
+        <button class="btn" id="stir" type="button">Stir</button>
+      </div>
+    </section>
+
+    <section class="grp" id="palGrp">
+      <h2>Palette</h2>
+      <div class="pal" id="pal"></div>
+      <button class="mud" id="mud" type="button"><span>All of it, stirred</span><code></code></button>
+      <button class="btn" id="palAdd" type="button">Add palette to board</button>
+    </section>
+
+    <section class="grp bard">
+      <blockquote id="verse" aria-live="polite"></blockquote>
+      <button class="btn" id="again" type="button">Sing another</button>
+    </section>
+
+    <section class="grp end">
+      <div class="menu up" id="exMenu">
+        <button class="btn pri wide" id="exBtn" type="button">Export<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <ul class="dd-list" hidden></ul>
+      </div>
+      <button class="btn" id="openFile" type="button">Open board file</button>
+      <input type="file" id="bfile" accept=".json,.mudbard,application/json" hidden>
+    </section>
+  </aside>
+
+  <section class="stage" aria-label="Canvas">
+    <div class="bar">
+      <div class="sel" id="sel"></div>
+      <div class="view">
+        <button class="btn" id="undo" type="button">Undo</button>
+        <button class="btn" id="redo" type="button">Redo</button>
+        <button class="btn sq" id="zout" type="button" aria-label="Zoom out">−</button>
+        <button class="btn pct" id="zpct" type="button" title="Zoom to 100%">100%</button>
+        <button class="btn sq" id="zin" type="button" aria-label="Zoom in">+</button>
+        <button class="btn" id="fit" type="button">Fit</button>
+      </div>
+    </div>
+    <div class="canvas" id="canvas">
+      <div class="world" id="world"></div>
+      <div class="gx" id="gx" hidden></div><div class="gy" id="gy" hidden></div>
+      <div class="marq" id="marq" hidden></div>
+      <div class="empty" id="empty" hidden>
+        <p>Drop images here, or paste an image, a hex code or some text.</p>
+        <button class="btn" id="example" type="button">Load an example</button>
+      </div>
+      <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    </div>
+  </section>
+</main>
+<input type="color" id="picker" tabindex="-1" aria-hidden="true">
+<script type="module" src="app.js"></script>
+</body>
+</html>

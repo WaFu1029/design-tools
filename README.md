@@ -9,6 +9,7 @@ Live: https://wafu1029.github.io/design-tools/
 | PNG to ASCII | [`ascii/`](ascii/) | Image to ASCII or braille art, with copy formats (plain, code block, rich monospace) that paste intact. |
 | Spec | [`spec/`](spec/) | The design rules list, rendered live from [DESIGN-RULES.md](DESIGN-RULES.md). Edit the markdown; the page and the index card follow. |
 | Webby Catalogue | [`webby/`](webby/) | A library of websites worth learning from: add sites with tags, notes and screenshots; search, filter, export as Markdown or a JSON backup. Saved in the browser. |
+| müdbard | [`müdbard/`](müdbard/) | A moodboard for images, colors, notes and type, with a palette pulled from the board. Saved in the browser. Built in [mudbard](https://github.com/WaFu1029/mudbard); edit it there, not here. |
 
 Design rules every tool follows: [DESIGN-RULES.md](DESIGN-RULES.md).
 
