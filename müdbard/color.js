@@ -56,19 +56,26 @@ export function pull(px, k = 6) {
     .filter(c => c.w > .01).sort((a, b) => b.w - a.w);
 }
 
-/** The plain word a person would use for a color. Hues are OKLab's: pure red is 29, orange starts at orange-red, 34. */
+/** The plain word a person would use for a color. Hues are OKLab's: pure red is 29, and orange starts at orange-red, 31.5, or 34 when it is dark. */
 export function family(hex) {
   const {L, C, H} = lch(hex);
+  if (L < .16) return 'Black';
   if (C > .022 && C < .04 && H > 40 && H < 115 && L >= .55 && L < .95) return 'Beige'; // sand, sepia, warm paper
   if (C < .04) return L > .9 ? 'White' : L < .3 ? 'Black' : 'Gray';
   if (H >= 36 && H < 100) { if (L < .6 && C < .13) return 'Brown'; if (L >= .6 && C < .085) return 'Beige'; }
-  if (H < 36 && L >= .6 && C < .06) return 'Beige';
-  if (H >= 340 || H < 34) return H >= 340 && L < .45 ? 'Purple' : (H >= 340 && H < 355 && L >= .45) || (L > .7 && C < .17) ? 'Pink' : 'Red';
-  return H < 76 ? 'Orange' : H < 115 ? 'Yellow' : H < 170 ? 'Green' : H < 220 ? 'Teal' : H < 285 ? 'Blue' : 'Purple';
+  if (H >= 100 && H < 115) { if (L < .6) return 'Green'; if (C < .07 && L < .9) return 'Beige'; } // olive, khaki
+  if (H >= 25 && H < 36 && L >= .6 && C < .06) return 'Beige';
+  if (H >= (L >= .6 ? 328 : 340) || H < (L >= .6 && C >= .17 ? 31.5 : 34)) {
+    if (H >= 340 && H < 350 && L < .45) return 'Purple';
+    const rosy = H >= 300 || H < 10 ? L >= .45 : H < 30 ? L >= .62 && C < .17 : L > .7 && C < .17;
+    return rosy ? 'Pink' : 'Red';
+  }
+  return H < 76 ? 'Orange' : H < 115 ? 'Yellow' : H < 170 ? 'Green' : H < 220 ? 'Teal' : H < 278 ? 'Blue' : 'Purple';
 }
-const PLAIN = ['White', 'Gray', 'Black'], 
-  UNSURE = [[31, 34], [72, 80], [111, 119], [166, 174], [216, 224], [281, 289], [336, 344]]; // hues that could be called either name
+const PLAIN = ['White', 'Gray', 'Black'];
 const WARM = ['Red', 'Orange', 'Yellow', 'Brown', 'Pink'], COOL = ['Teal', 'Blue', 'Green', 'Purple'];
+/** The words that name a color anyone would point at. */
+export const HUES = [...WARM, ...COOL, 'Beige'];
 /** Every word `looks` can say. */
 export const WORDS = [...PLAIN, ...WARM, ...COOL, 'Beige', 'Colorful', 'Bright', 'Dark', 'Light', 'Black And White', 'High Contrast', 'Warm', 'Cool', 'Muted', 'Neutral'];
 /** Tags a picture's colors stand for. `sure` ones are plainly true and can be added without asking; `maybe` ones are only worth offering.
@@ -80,20 +87,21 @@ export function looks(pal) {
   // The shaded side of something is a shade of the same color, not a color of its own.
   const lit = o => o.C < .1 ? o : seen.filter(p => p.w >= .015 && p.L > o.L && p.C > .1 && Math.abs(p.H - o.H) < 14).sort((a, b) => b.C - a.C)[0] || o;
   for (const o of seen) {
-    const of = lit(o), n = family(of.hex), was = names.get(n) || {n, w: 0, score: 0, strong: 0, clear: 0};
-    const edge = UNSURE.some(([a, b]) => of.H >= a && of.H < b);
-    was.w += o.w; was.score += o.w * (o.C < .04 ? .036 : .03 + o.C); if (o.C > .15) was.strong += o.w; if (o.C > (of.H >= 170 && of.H < 340 ? .055 : .09) && !edge) was.clear += o.w; names.set(n, was);
+    const of = lit(o), n = family(of.hex), was = names.get(n) || {n, w: 0, score: 0, strong: 0, clear: 0, H: of.H, top: 0};
+    was.w += o.w; was.score += o.w * (o.C < .04 ? .036 : .03 + o.C); if (o.C > .15) was.strong += o.w; if (o.C > (o.L > .8 || of.H >= 170 && of.H < 340 ? .055 : .09)) was.clear += o.w; if (o.w > was.top) { was.top = o.w; was.H = of.H; } names.set(n, was);
     L += o.L * o.w; mean += o.C * o.w; if (o.C > .13) vivid += o.w; else if (o.C > .035 && o.C < .085) soft += o.w;
     if (o.C > .07) tinted += o.w; if (o.L < .35) dark += o.w; if (o.L > .85) light += o.w;
   }
   const list = [...names.values()].sort((a, b) => b.score - a.score), hues = list.filter(c => !PLAIN.includes(c.n) && c.n !== 'Beige');
   const most = Math.max(...seen.filter(o => o.w >= .03).map(o => o.C), 0); // the strongest color that covers more than a speck
-  for (const c of list) {
-    const yes = c.n === 'Gray' ? c.w >= .7 && most < .05 : PLAIN.includes(c.n) ? c.w >= .6 : c.n === 'Beige' || c.n === 'Brown' ? c.w >= .4 : c.clear > c.w / 2 && (c.w >= .12 || c.strong >= .05);
+  for (const [n, c] of list.entries()) {
+    // One color that runs over the line between two names, such as an orange that leans red, gets the name most of it has.
+    const same = !PLAIN.includes(c.n) && list.slice(0, n).some(o => !PLAIN.includes(o.n) && (d => Math.min(d, 360 - d))(Math.abs(o.H - c.H)) < 12);
+    const yes = !same && (c.n === 'Gray' ? c.w >= .7 && most < .05 : PLAIN.includes(c.n) ? c.w >= .6 : c.n === 'Beige' || c.n === 'Brown' ? c.w >= .4 : c.w >= .5 || c.clear > c.w / 2 && (c.w >= .12 || c.strong >= .05));
     if (yes) sure.push(c.n); else if (c.w >= (PLAIN.includes(c.n) ? .35 : .05)) maybe.push(c.n);
   }
   const say = (word, yes, near) => { if (yes) sure.push(word); else if (near) maybe.push(word); };
-  const gray = seen.every(o => o.C < .01), colored = hues.reduce((s, c) => s + c.w, 0), of = set => hues.filter(c => set.includes(c.n)).reduce((s, c) => s + c.score, 0) / (hues.reduce((s, c) => s + c.score, 0) || 1);
+  const gray = seen.every(o => o.C < .01), colored = hues.reduce((s, c) => s + c.w, 0), of = set => hues.filter(c => set.includes(c.n) && (set === WARM || c.H >= 140 && c.H < 310)).reduce((s, c) => s + c.score, 0) / (hues.reduce((s, c) => s + c.score, 0) || 1);
   say('Colorful', hues.filter(c => c.w >= .08 && c.clear > c.w / 2).length >= 3, hues.filter(c => c.w >= .05).length >= 3);
   say('Bright', vivid >= .25, vivid >= .15);
   say('Dark', L < .4, L < .48);

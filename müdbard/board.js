@@ -1,7 +1,7 @@
 import * as store from './online/store.js';
 import {sync} from './online/sync.js';
 import {CONNECTOR, API, supabase} from './online/config.js';
-import {pull, inkOn, lch} from './color.js';
+import {pull, inkOn, lch, family, HUES} from './color.js';
 import {firstBoard, sample} from './samples.js';
 import {related, ideas, looksOf, crowded} from './related.js';
 import {MAX, areas, within, touch, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
@@ -10,7 +10,10 @@ import {organizer} from './organize.js';
 import {MOST, placesOf, arrange, matches, fingerprint, settle, adopt, refit, cleanConfig} from './configs.js';
 import {configurator} from './configure.js';
 import {picker} from './picker.js';
+import {palette, contrast} from './palette.js';
+import {boardsPage} from './boards.js';
 import {connectSteps} from './apps.js';
+import {openPage, pageOpen, onPage, startPages} from './pages.js';
 import {figmaOf, isFigma, pageOf, embedOf, isSvg, isLayers} from './figma.js';
 
 const $ = id => document.getElementById(id);
@@ -84,7 +87,7 @@ async function digest(blob) {
 async function keepImage(blob, wide = 280, known = true) {
   const d = await digest(blob), f = {id: uid(), blob: d.blob, at: Date.now()};
   await store.put('blobs', f); blobs.set(f.id, f.blob); urls.set(f.id, Promise.resolve(URL.createObjectURL(f.blob)));
-  return setTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal}, known ? d.sure : []);
+  return setTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal, named: true}, known ? d.sure : []);
 }
 /** Images an AI app added arrive as plain files. Pulls their colors, and lightens the heavy ones for next time. */
 async function finishImages(b) {
@@ -94,7 +97,7 @@ async function finishImages(b) {
     if (old.size > 6e5 && old.type !== 'image/gif' && blob.size < old.size * .8) { await store.put('blobs', {id: it.src, blob, at: Date.now()}); blobs.set(it.src, blob); cloud?.replace(it.src, blob).catch(() => {}); }
     const now = b.items.find(i => i.id === it.id); if (!now || now.pal) continue;
     if (Math.abs(r / now.r - 1) > .02 && Math.abs(now.w / now.h / now.r - 1) < .02) { now.h = Math.round(now.w / r); eachSetup(b, l => l.map(c => refit(c, now))); } // turned by its camera data
-    now.r = r; now.pal = pal; fold(b, [now]); if (b === board) render();
+    now.r = r; now.pal = pal; fold(b, [now]); nameColors(b); if (b === board) render();
     persist(b); cloud?.push();
   } catch { /* An image that can't be read stays as it is. */ }
 }
@@ -135,7 +138,10 @@ function fill(body, it) {
   if (it.type === 'color') body.replaceChildren(el('span', 'hex', it.hex)); else body.textContent = it.text;
 }
 /** Loose text sits on the canvas itself, so black text turns light in dark mode, and the other way round. */
-function readable(hex) { const {L, C} = lch(hex); return C < .06 && (dark() ? L < .5 : L > .85) ? 'var(--ink)' : hex; }
+function readable(hex) {
+  if (chosen.theme === 'custom') return contrast(hex, chosen.custom.vars['--ground']) < 3 ? 'var(--ink)' : hex;
+  const {L, C} = lch(hex); return C < .06 && (dark() ? L < .5 : L > .85) ? 'var(--ink)' : hex;
+}
 const looks = it => `is-${it.type}${it.flip ? ' flip' : ''}${it.gray ? ' gray' : ''}`;
 function make(it) {
   const e = el('div'), body = el('div', 'body'), grip = el('div', 'grip');
@@ -229,7 +235,13 @@ async function addFiles(files, at) {
   if (bad) toast(`${countOf(bad, 'file')} couldn’t be opened as an image.`);
 }
 /** A swatch's tags follow its color: what the old one said comes off, what the new one says goes on, and the person's own stay. */
-const swatch = (it, hex) => { const old = it.hex ? looksOf(it).sure : []; it.hex = hex; return setTags(it, [...looksOf(it).sure, ...(it.tags || []).filter(t => !old.includes(t))]); };
+const swatch = (it, hex) => { const old = it.hex ? looksOf(it).sure : []; it.hex = hex; it.named = true; return setTags(it, [...looksOf(it).sure, ...(it.tags || []).filter(t => !old.includes(t))]); };
+/** Swatches and pictures from an AI app, or from before colors were named, get the names of their colors once. `named` marks them, so a name taken off after that stays off. */
+function nameColors(b) {
+  const list = b.items.filter(i => !i.named && (i.type === 'color' || i.type === 'image' && i.pal)); if (!list.length) return;
+  for (const i of list) { i.named = true; setTags(i, [...i.tags || [], ...i.type === 'color' ? [family(i.hex)] : looksOf(i).sure.filter(t => HUES.includes(t))]); }
+  fold(b, list); persist(b); cloud?.push();
+}
 const noteItem = text => ({id: uid(), type: 'note', w: 240, h: 120, text, hex: '#ffe27a'});
 /** Pinterest's terms bar copying pins, so a pin stays a link and is shown through Pinterest's own embed. */
 async function addPin(link, at) {
@@ -414,6 +426,7 @@ canvas.addEventListener('focusin', e => { // tabbing to something off screen bri
 /* ---------- Keys, paste, drop ---------- */
 const typing = e => e.target.matches?.('input,textarea') || $('dlg').open;
 addEventListener('keydown', e => {
+  if (pageOpen()) { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) openPage(''); return; }
   if (typing(e)) return;
   const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey, it = e.target.closest?.('.item');
   if (e.key === 'Escape' && !$('nav').classList.contains('open')) { if (focus) closeFocus(); else if (opened()) { const id = opened(); drawer(''); $(id).focus(); } else if (act) stopAct(true); else if (!sel.size && tool === 'select' && org.clear()) return; else { sel.clear(); setTool('select'); render(); } return; }
@@ -440,16 +453,16 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.key === ' ') space = false; }); addEventListener('blur', () => { space = false; });
 addEventListener('paste', e => {
   const files = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain');
-  if (focus || (typing(e) && !(files.length && e.target.id === 'linkUrl'))) return;
+  if (focus || pageOpen() || (typing(e) && !(files.length && e.target.id === 'linkUrl'))) return;
   if (files.length) addMenu(false);
   if (files.length) addFiles(files);
   else if (isLayers(e.clipboardData.getData('text/html'))) toast('Only Figma can read a plain copy. Right-click the frame there and choose Copy link to selection, or Copy as PNG, then paste that.', text.trim() ? {label: 'Paste the text', run: () => addText(text)} : null);
   else if (text) addText(text);
 });
-addEventListener('dragover', e => { e.preventDefault(); if (!focus) canvas.classList.add('drop'); });
+addEventListener('dragover', e => { e.preventDefault(); if (!focus && !pageOpen()) canvas.classList.add('drop'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) canvas.classList.remove('drop'); });
 addEventListener('drop', e => {
-  e.preventDefault(); canvas.classList.remove('drop'); if (focus) return;
+  e.preventDefault(); canvas.classList.remove('drop'); if (focus || pageOpen()) return;
   const at = toWorld(e.clientX, e.clientY), files = [...e.dataTransfer.files], text = e.dataTransfer.getData('text/uri-list').split('\n')[0] || e.dataTransfer.getData('text/plain');
   if (files.length) addFiles(files, at); else if (text) addText(text, at);
 });
@@ -463,6 +476,7 @@ const LINKS = {
 const DRAWERS = ['add', 'view', 'config', 'tag', 'group'];
 /** Opens one of the toolbar's drawers, or closes them all. */
 function drawer(which) {
+  if (which !== 'view') pickTheme(null);
   $('linkForm').hidden = $('linkTip').hidden = true; for (const k in LINKS) $(k).hidden = false;
   for (const id of DRAWERS) { $(id + 'Pop').hidden = id !== which; $(id).setAttribute('aria-expanded', id === which); }
   if (which === 'tag' || which === 'group') { org.menu(which, true); $(which + 'Field').focus({preventScroll: true}); }
@@ -558,7 +572,6 @@ const conf = configurator({
 
 const dark = () => document.documentElement.dataset.theme === 'dark';
 const OS = matchMedia('(prefers-color-scheme:dark)'), kept = (k, or) => { try { return localStorage.getItem(k) || or; } catch { return or; } };
-/** Theme and background: remembered here, and set before the first paint by the script in index.html. */
 /* Full screen. Older Safari has its own names for this, and iPhones can't do it, so there the choice is hidden. */
 const root = document.documentElement, isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 async function fullScreen(on) {
@@ -570,20 +583,53 @@ const showFull = () => { for (const b of $('full').querySelectorAll('button')) b
 $('full').hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled); showFull();
 $('full').onclick = e => { const b = e.target.closest('button'); if (b) fullScreen(b.value === 'on'); };
 for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, showFull);
-const chosen = {theme: kept('mudbard-theme', 'system'), grid: kept('mudbard-grid', 'dots'), step: 50};
+/** Theme and background: remembered here, and set before the first paint by theme.js and the script in index.html.
+    Without a choice the page follows the device, and the button of the theme it shows is lit. */
+const keptTheme = () => { const t = kept('mudbard-theme', ''); let c = null; try { c = JSON.parse(kept('mudbard-custom', 'null')); } catch {} c = /^#[0-9a-f]{6}$/.test(c?.hex) ? {hex: c.hex, ...palette(c.hex)} : null; return {theme: t === 'light' || t === 'dark' || (t === 'custom' && c) ? t : '', custom: c}; };
+const chosen = {...keptTheme(), grid: kept('mudbard-grid', 'dots'), step: 50};
 { const s = kept('mudbard-step', ''), n = {fine: 80, coarse: 15}[s] ?? parseFloat(s); if (n >= 0 && n <= 100) chosen.step = n; } // 0 is 60px apart, 100 is 8px
+// The View menu and the Settings page both have these.
+const sliders = document.querySelectorAll('[data-look=step]');
 function drawLook() {
-  const at = document.documentElement.dataset, was = dark();
-  if (chosen.theme === 'dark' || (chosen.theme === 'system' && OS.matches)) at.theme = 'dark'; else delete at.theme;
-  at.grid = chosen.grid; $('steps').hidden = chosen.grid === 'none';
-  for (const [id, v] of [['themes', chosen.theme], ['grids', chosen.grid]]) for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === v);
-  if (!board) return; drawView(); if (was !== dark()) render();
+  const at = root.dataset, look = () => root.style.getPropertyValue('--ground') + dark(), was = look();
+  paintTheme(chosen.theme, chosen.custom);
+  at.grid = chosen.grid; $('steps').hidden = $('stepRow').hidden = chosen.grid === 'none';
+  const lit = {theme: chosen.theme || (dark() ? 'dark' : 'light'), grid: chosen.grid};
+  for (const k in lit) for (const b of document.querySelectorAll(`[data-look=${k}] button`)) b.setAttribute('aria-pressed', b.value === lit[k]);
+  for (const s of sliders) s.value = chosen.step;
+  if (!board) return; drawView(); if (was !== look()) render();
 }
-for (const [id, k] of [['themes', 'theme'], ['grids', 'grid']]) $(id).onclick = e => { const v = e.target.value; if (!v) return; chosen[k] = v; try { localStorage.setItem('mudbard-' + k, v); } catch {} drawLook(); };
-$('step').value = chosen.step;
-$('step').oninput = e => { chosen.step = +e.target.value; try { localStorage.setItem('mudbard-step', chosen.step); } catch {} drawView(); };
+const saveLook = (k, v) => { try { localStorage.setItem('mudbard-' + k, v); } catch {} }, keepLook = (k, v) => { chosen[k] = v; saveLook(k, v); drawLook(); };
+for (const p of document.querySelectorAll('[data-look=grid]')) p.onclick = e => { if (e.target.value) keepLook('grid', e.target.value); };
+for (const s of sliders) s.oninput = () => keepLook('step', +s.value);
+/** The color the whole page is made from. Several can arrive between two frames while dragging, and only the last is drawn. */
+let tinting = 0;
+function tint(hex) {
+  chosen.theme = 'custom'; chosen.custom = {hex, ...palette(hex)};
+  tinting ||= requestAnimationFrame(() => { tinting = 0; if (chosen.theme === 'custom') { saveLook('custom', JSON.stringify(chosen.custom)); keepLook('theme', 'custom'); } });
+}
+/** Opens the picker under one of the Theme rows, or with nothing folds it. */
+let themePicker = null; // {box, settle, row}
+function pickTheme(row, back) {
+  if (themePicker) {
+    const {box, settle, row: was} = themePicker, b = was.querySelector('[value=custom]'); themePicker = null;
+    settle(); box.remove(); b.setAttribute('aria-expanded', false); if (back) b.focus({preventScroll: true});
+  }
+  if (!row) return;
+  themePicker = {...picker(chosen.custom.hex, {close: () => pickTheme(null, true), change: tint}), row};
+  row.querySelector('[value=custom]').setAttribute('aria-expanded', true);
+  (row.closest('.rows>div') || row).after(themePicker.box); themePicker.box.scrollIntoView({block: 'nearest'});
+}
+for (const row of document.querySelectorAll('[data-look=theme]')) row.onclick = e => {
+  const v = e.target.value; if (!v) return;
+  const open = themePicker?.row === row; pickTheme(null);
+  if (v !== 'custom') return keepLook('theme', v);
+  if (chosen.theme !== v) tint(chosen.custom?.hex || (dark() ? '#1d2a44' : '#dbe6f7')); // a color to start from, so the hue slider does something at once
+  if (!open) pickTheme(row);
+};
 $('step').onkeydown = e => { if (e.key === 'Escape') { drawer(''); $('view').focus(); } };
-OS.addEventListener('change', drawLook); drawLook();
+OS.addEventListener('change', () => { drawLook(); if (board) render(); }); drawLook();
+addEventListener('storage', e => { if (/^mudbard-(theme|custom)$/.test(e.key)) { pickTheme(null); Object.assign(chosen, keptTheme()); drawLook(); if (board) render(); } }); // picked in another tab
 
 /* ---------- Focus view ---------- */
 let focus = null; // {it, hero, spots, ask, input, chips, fits, foot, mode, guess}
@@ -772,47 +818,33 @@ addEventListener('resize', () => { if (focus) { if (focus.spots.length > 4 && sm
 /* ---------- Boards ---------- */
 function show(b) {
   if (focus) closeFocus(); flush(); stopAct(); board = b; past = []; future = []; sel.clear(); org.reset(); conf.fresh(); for (const m of [els, grounds]) { m.forEach(e => e.remove()); m.clear(); }
-  if (takeIn(b)) save(); render(); if (b.view && Number.isFinite(b.view.z)) { view = {...b.view}; drawView(); } else fit(b.sample && !small() ? .7 : b.sample ? .55 : 0);
+  if (takeIn(b)) save(); nameColors(b); render(); if (b.view && Number.isFinite(b.view.z)) { view = {...b.view}; drawView(); } else fit(b.sample && !small() ? .7 : b.sample ? .55 : 0);
   try { localStorage.setItem('mudbard', b.id); } catch {} listBoards(); finishImages(b);
 }
 function listBoards() {
   $('boardName').textContent = boards.length > 1 ? board?.name || '' : '';
-  if (!rowEdit) drawBoards();
+  shelf.draw();
 }
-const things = b => b.items.length === 1 ? '1 thing' : `${b.items.length} things`;
-/** The rows in My boards. One at a time can turn into a name field or a question; the list holds still while it does. */
-let rowEdit = null;
-function drawBoards(back) {
-  const icon = (label, path, run) => { const x = btn('icon', '', run); x.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${path}"/></svg>`; x.title = label; return x; };
-  const end = to => { rowEdit = null; drawBoards(to); };
-  $('boardList').replaceChildren(...boards.map(b => {
-    const li = el('li'); li.dataset.id = b.id;
-    if (rowEdit?.id === b.id && rowEdit.kind === 'name') {
-      const f = el('form'), x = el('input'), ok = btn('main', 'Save'); ok.type = 'submit';
-      x.value = b.name; x.maxLength = 80; x.autocomplete = 'off'; x.setAttribute('aria-label', `New name for ${b.name}`);
-      f.onsubmit = e => { e.preventDefault(); renameBoard(b, x.value); end(b.id); };
-      f.append(x, ok, btn('quiet', 'Cancel', () => end(b.id))); li.append(f);
-    } else if (rowEdit?.id === b.id) {
-      li.className = 'ask-delete';
-      li.append(el('p', '', `Delete “${b.name}”${b.items.length ? ` and the ${things(b)} on it` : ''}? This can’t be undone.`), btn('main', 'Delete', () => { rowEdit = null; deleteBoard(b); }), btn('quiet', 'Cancel', () => end(b.id)));
-    } else {
-      const x = btn('open', '', () => { $('mine').close(); if (b !== board) show(b); });
-      x.setAttribute('aria-current', b === board); x.append(el('b', '', b.name), el('span', '', things(b)));
-      const edit = (kind, label, path) => { const e = icon(label, path, () => { rowEdit = {id: b.id, kind}; drawBoards(); }); e.setAttribute('aria-label', `${label} ${b.name}`); return e; };
-      li.append(x, edit('name', 'Rename', 'M3.5 16.500l.8-3.600L13.200 4a1.500 1.500 0 0 1 2.100 0l.7.7a1.500 1.500 0 0 1 0 2.100L7.100 15.700zM11.700 5.500l2.800 2.800'), edit('delete', 'Delete', 'M3.500 5.500h13M8 5.500V3.500h4v2M5 5.500l.7 11h8.600l.7-11M8.500 8.500v5M11.500 8.500v5'));
-    }
-    return li;
-  }));
-  const li = [...$('boardList').children].find(x => x.dataset.id === (rowEdit?.id || back)), x = rowEdit?.kind === 'name' ? li?.querySelector('input') : rowEdit ? li?.querySelector('.quiet') : li?.querySelector('.open');
-  if (rowEdit || back) { li?.scrollIntoView({block: 'nearest'}); x?.focus(); x?.select?.(); }
+/** An image's file for the previews. One that isn't on this device yet comes as its small version, which isn't kept. */
+const small320 = new Map();
+async function imageOf(src) {
+  const f = await store.get('blobs', src); if (f) return f.blob;
+  if (!small320.has(src) && cloud) { const got = await cloud.thumb(src).catch(() => null) || (await cloud.fetch(src).catch(() => null))?.blob; if (got) small320.set(src, got); }
+  return small320.get(src);
 }
+const shelf = boardsPage($('boardList'), {
+  boards: () => boards, current: () => board, shown: () => pageOpen() === 'boards', imageOf, readable,
+  open(b) { openPage(''); if (b !== board) show(b); },
+  create(name) { let n = 1; while (boards.some(b => b.name === `Board ${n}`)) n++; openPage(''); newBoard(name || `Board ${n}`); },
+  rename: renameBoard, remove: deleteBoard,
+});
 function renameBoard(b, name) {
   name = name.trim(); if (!name || name === b.name || !boards.includes(b)) return;
   b.name = name; delete b.sample; b.at = Date.now(); byName(); listBoards(); persist(b); cloud?.push();
 }
 async function deleteBoard(b) {
-  if (!boards.includes(b)) return drawBoards();
-  await cloud?.remove(b.id); await forget(b.id); drawBoards(board.id);
+  if (!boards.includes(b)) return;
+  await cloud?.remove(b.id); await forget(b.id);
 }
 const byName = () => boards.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
 function newBoard(name, items = [], extra) { const b = {id: uid(), name, items, at: Date.now(), ...extra}; boards.push(b); byName(); show(b); save(); return b; }
@@ -826,7 +858,7 @@ function clean(i) {
   try {
     const o = {id: String(i.id), type: i.type, x: num(i.x, -1e6, 1e6), y: num(i.y, -1e6, 1e6), w: num(i.w, 4, 2e4), h: num(i.h, 4, 2e4)};
     if (typeof i.group === 'string' && i.group) o.group = i.group.slice(0, 60);
-    setTags(o, i.tags);
+    setTags(o, i.tags); if (i.named) o.named = true;
     if (i.type === 'image') {
       Object.assign(o, {src: String(i.src), r: num(i.r, .01, 100)});
       if (Array.isArray(i.pal)) o.pal = i.pal.slice(0, 12).map(c => ({hex: hex(c.hex), w: num(c.w, 0, 1e9)}));
@@ -869,7 +901,7 @@ async function signedIn(client, who, fresh) {
   let live = false; const came = [];
   cloud = sync(client, who.id, {
     boards: () => boards, clean, cleanConfig,
-    async set(b) { boards = boards.filter(x => x.id !== b.id); boards.push(b); came.push(b); byName(); listBoards(); await persist(b); if (live && !openWanted()) toast(`New board: “${b.name}”.`, {label: 'Open', run: () => show(b)}); },
+    async set(b) { boards = boards.filter(x => x.id !== b.id); boards.push(b); came.push(b); byName(); listBoards(); await persist(b); if (live && !openWanted()) toast(`New board: “${b.name}”.`, {label: 'Open', run: () => { openPage(''); show(b); }}); },
     async drop(id) { const b = boards.find(x => x.id === id); await forget(id); if (b && live) toast(`“${b.name}” was deleted on another device.`); },
     took(b, {put, del}, z) {
       let fresh = 0;
@@ -878,7 +910,7 @@ async function signedIn(client, who, fresh) {
       b.items = b.items.filter(i => !del.includes(i.id)).map((i, n) => [z(i.id), n, i]).sort((x, y) => x[0] - y[0] || x[1] - y[1]).map(x => x[2]);
       const fitted = takeIn(b); listBoards(); if (b !== board) { if (fitted) cloud?.push(); return void persist(b); }
       fold(b, put, del); for (const id of del) sel.delete(id); if (focus && !focus.edited) focus.before = snap();
-      persist(b); render(); finishImages(b); cloud?.push();
+      nameColors(b); persist(b); render(); finishImages(b); cloud?.push();
       if (fresh && live) toast(fresh > 1 ? `${fresh} new things on this board.` : 'Something new on this board.', focus ? null : {label: 'Show all', run: () => fit()});
     },
     /** Configurations that came from online, and which one the board is in, if that changed there. */
@@ -894,25 +926,22 @@ async function signedIn(client, who, fresh) {
   if (came.length && board !== came.at(-1)) show(came.at(-1));
   toast(boards.length > 1 ? 'You’re signed in. Open the menu for My boards.' : 'You’re signed in. This board is saved online now.');
 }
-function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; $('connect').textContent = user ? 'Connect AI' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = !!user; $('signedIn').hidden = !user; $('who').textContent = user ? `Boards saved online for ${user.email || 'your account'}.` : ''; $('address').textContent = CONNECTOR; }
+function account() {
+  $('connect').textContent = user ? 'Connect AI' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = $('signIn').hidden = !!user; $('signedIn').hidden = $('signOut').hidden = !user; $('address').textContent = CONNECTOR;
+  $('whoTitle').textContent = user ? user.email || 'Signed in' : 'Not signed in'; $('who').textContent = user ? 'Your boards are saved online.' : 'Your boards are saved in this browser only.';
+}
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
 const LOCAL = 'http://127.0.0.1:8000', preview = ['127.0.0.1', 'localhost'].includes(location.hostname) && location.origin !== LOCAL && !API.startsWith('http://127.');
 $('google').disabled = preview; $('here').hidden = !preview;
 /** Opens a window with nothing else left open behind it. */
 function openWindow(d) { drawer(''); if ($('nav').classList.contains('open')) $('toggle').click(); if (!d.open) d.showModal(); }
-function openDialog(title = user ? 'Settings' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); }
+function openDialog(title = user ? 'Connect AI' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); }
 connectSteps($('apps'), $('howto'));
-$('connect').onclick = () => openDialog(user ? 'Connect AI' : 'Sign in');
-$('settings').onclick = () => openDialog();
-$('myBoards').onclick = () => { rowEdit = null; listBoards(); $('newName').value = ''; openWindow($('mine')); };
-$('mine').onclick = e => { if (e.target === $('mine') || e.target.closest('.x')) $('mine').close(); };
-$('mine').onclose = () => { rowEdit = null; };
-$('mine').addEventListener('keydown', e => { if (e.key === 'Escape' && rowEdit) { e.preventDefault(); const {id} = rowEdit; rowEdit = null; drawBoards(id); } });
-$('keep').onclick = () => { $('mine').close(); openDialog(); };
-$('newForm').onsubmit = e => {
-  e.preventDefault(); let n = 1; while (boards.some(b => b.name === `Board ${n}`)) n++;
-  $('mine').close(); newBoard($('newName').value.trim() || `Board ${n}`);
-};
+$('connect').onclick = $('connectApp').onclick = $('signIn').onclick = () => openDialog();
+$('settings').onclick = () => openPage('settings');
+$('myBoards').onclick = () => openPage('boards');
+onPage('boards', () => shelf.draw(true));
+$('keep').onclick = () => openDialog();
 $('dlg').onclick = e => { if (e.target === $('dlg') || e.target.closest('.x')) $('dlg').close(); };
 $('google').onclick = async () => {
   $('google').disabled = true; flush(); if (wanted) try { sessionStorage.setItem('mudbard-wanted', wanted); } catch {}
@@ -925,7 +954,7 @@ $('signOut').onclick = async () => {
   if (safe === false) return toast('Some changes aren’t saved online yet. Check your connection, then sign out again.');
   await cloud?.stop(); const client = db; cloud = user = db = null; await client?.auth.signOut({scope: 'local'});
   await forgetAccount(); org.forget(); try { localStorage.removeItem('mudbard-user'); } catch {}
-  $('google').disabled = preview; account(); $('dlg').close(); toast('Signed out. Your boards are in your account.');
+  $('google').disabled = preview; account(); toast('Signed out. Your boards are in your account.');
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(CONNECTOR); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000); } catch { getSelection().selectAllChildren($('address')); } };
 addEventListener('hashchange', () => { if (readHash()) openWanted(true); });
@@ -965,4 +994,5 @@ if (boards.length && (seen || localStorage.getItem('mudbard-user'))) show(boards
 try { localStorage.setItem('mudbard-seed', SEED); } catch {}
 if (!store.persistent) toast('This browser isn’t saving boards, so they’ll be gone when you close the page.');
 store.sweep().catch(() => {});
+startPages(() => { if (focus) closeFocus(true); stopAct(true); drawer(''); hideToast(); if ($('nav').classList.contains('open')) $('toggle').click(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
 resume();
