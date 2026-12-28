@@ -1,0 +1,32 @@
+/* The color picker: the same paper, tiles and fields as the menus above the toolbar. board.js places it. */
+.picker{position:absolute;z-index:6;width:240px;padding:8px;display:flex;flex-direction:column;gap:4px;background:var(--paper);border-radius:3px;cursor:default;user-select:none;-webkit-user-select:none;animation:unfold var(--move)}
+.picker.over{animation-name:rise}
+@keyframes unfold{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.picker :is(button,input){height:32px;margin:0;border:0;border-radius:3px;color:inherit;font:inherit;letter-spacing:-.14px}
+.picker button{background:none;cursor:pointer}
+.picker button:hover{background:var(--press)}
+.picker .pick button{flex:1;padding:0}
+.picker .pick button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+
+.focus .picker :focus-visible{outline-offset:-2px}
+.shade{position:relative;flex:1;min-height:40px;border-radius:3px;cursor:crosshair;touch-action:none;background:linear-gradient(transparent,#000),linear-gradient(90deg,#fff,transparent),var(--hue)}
+/* Both handles are small tiles of the color itself. The faint edge keeps them visible on white. */
+.knob{position:absolute;width:16px;height:16px;translate:-50% -50%;border:3px solid #fff;border-radius:3px;background:var(--now);box-shadow:0 0 0 1px rgba(17,17,17,.2);pointer-events:none}
+.picker .hue{--t:8px;--s:calc((100% - 16px)/6);appearance:none;-webkit-appearance:none;flex:none;width:100%;padding:0;cursor:pointer;touch-action:none;
+  background:linear-gradient(90deg,#f00 var(--t),#ff0 calc(var(--t) + var(--s)),#0f0 calc(var(--t) + var(--s)*2),#0ff calc(var(--t) + var(--s)*3),#00f calc(var(--t) + var(--s)*4),#f0f calc(var(--t) + var(--s)*5),#f00 calc(var(--t) + var(--s)*6))}
+.hue::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:32px;border:3px solid #fff;border-radius:3px;background:var(--hue);box-shadow:0 0 0 1px rgba(17,17,17,.2)}
+.hue::-moz-range-thumb{box-sizing:border-box;width:16px;height:32px;border:3px solid #fff;border-radius:3px;background:var(--hue);box-shadow:0 0 0 1px rgba(17,17,17,.2)}
+.hue::-moz-range-track{background:none}
+
+.values,.typed{display:flex;gap:4px;min-width:0}
+.typed{flex:1}
+.typed input{flex:1;width:0;min-width:0;padding:0 10px;background:var(--field)}
+.typed input:not(:only-child){padding:0;text-align:center}
+.picker .dropper{flex:none;width:32px;padding:0;display:grid;place-items:center}
+.dropper svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+
+/* The swatch opens and closes it, and tags underneath step aside. */
+.swatch{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;color:inherit;cursor:pointer}
+.swatch:focus-visible{outline-color:currentColor!important;outline-offset:-5px!important}
+.spot.under{opacity:0;visibility:hidden}
+@media(prefers-reduced-motion:reduce){.picker{animation:none}}

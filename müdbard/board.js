@@ -5,7 +5,10 @@ import {pull, inkOn, lch, firstTags} from './color.js';
 import {firstBoard, sample} from './samples.js';
 import {follow, find, grab} from './suggest.js';
 import {areas, within, touch, groupsOn, prune, swapTag} from './groups.js';
+import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
+import {picker} from './picker.js';
+import {figmaOf, isFigma, pageOf, embedOf, isSvg, isLayers} from './figma.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -58,7 +61,7 @@ async function urlFor(src) {
 async function digest(blob) {
   const own = URL.createObjectURL(blob), img = new Image(); img.src = own;
   try { await img.decode(); } finally { setTimeout(() => URL.revokeObjectURL(own), 1000); }
-  const iw = img.naturalWidth || 800, ih = img.naturalHeight || 800, k = Math.min(1, 1600 / Math.max(iw, ih));
+  const iw = img.naturalWidth || 800, ih = img.naturalHeight || 800, k = blob.type.startsWith('image/svg') ? 1200 / Math.max(iw, ih) : Math.min(1, 1600 / Math.max(iw, ih)); // a drawing stays sharp at any size
   const c = el('canvas'), t = el('canvas'); c.width = Math.max(1, Math.round(iw * k)); c.height = Math.max(1, Math.round(ih * k)); t.width = t.height = 56;
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   const g = t.getContext('2d', {willReadFrequently: true}); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, 56, 56);
@@ -110,6 +113,12 @@ function fill(body, it) {
     if (!f) { f = el('iframe'); f.src = `pin.html?id=${it.pin}`; f.title = 'Pin from Pinterest'; f.tabIndex = -1; f.setAttribute('scrolling', 'no'); f.setAttribute('sandbox', 'allow-scripts allow-popups allow-popups-to-escape-sandbox'); body.append(f); }
     f.style.transform = `scale(${it.w / 600})`; f.style.height = it.h / it.w * 600 + 'px'; return;
   }
+  if (it.type === 'figma') {
+    let f = body.querySelector('iframe');
+    if (!f) { f = el('iframe'); f.loading = 'lazy'; f.title = 'Frame from Figma'; f.tabIndex = -1; f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation'); f.src = embedOf(it); body.append(f); }
+    const r = (it.w / it.h).toFixed(2); if (act?.k !== 'size' && f.dataset.r !== r) { if (f.dataset.r) f.src = embedOf(it); f.dataset.r = r; } // Figma only fits a frame to its box while loading
+    f.style.transform = `scale(${it.w / 800})`; f.style.height = it.h / it.w * 800 + 'px'; return;
+  }
   if (it.type === 'type') Object.assign(body.style, {color: readable(it.hex), fontFamily: `"${it.font}", Geist, sans-serif`, fontSize: it.size + 'px'});
   else Object.assign(body.style, {background: it.hex, color: inkOn(it.hex)});
   if (it.type === 'color') body.replaceChildren(el('span', 'hex', it.hex)); else body.textContent = it.text;
@@ -131,7 +140,7 @@ function render() {
     e.className = `item ${looks(it)}${sel.has(it.id) ? ' sel' : ''}${land ? ' land' : ''}${it.head ? ' head' : ''}${lit && !lit.has(it.id) ? ' dim' : ''}${focus?.it.id === it.id ? ' away' : ''}`;
     e.style.transform = `translate(${it.x}px,${it.y}px)`; e.style.width = it.w + 'px'; e.style.height = it.h + 'px'; e.style.setProperty('--h', it.h + 'px');
     e.children[1].textContent = label(it); e.tabIndex = lit && !lit.has(it.id) ? -1 : 0;
-    e.setAttribute('aria-label', it.head ? `Group ${it.group}` : [it.title || (it.type === 'note' || it.type === 'type' ? it.text.slice(0, 80) || 'Empty note' : it.type === 'color' ? it.hex : it.type === 'pin' ? 'Pin from Pinterest' : 'Image'), it.tags?.join(', ')].filter(Boolean).join('. '));
+    e.setAttribute('aria-label', it.head ? `Group ${it.group}` : [it.title || (it.type === 'note' || it.type === 'type' ? it.text.slice(0, 80) || 'Empty note' : it.type === 'color' ? it.hex : it.type === 'pin' ? 'Pin from Pinterest' : it.type === 'figma' ? 'Frame from Figma' : 'Image'), it.tags?.join(', ')].filter(Boolean).join('. '));
     fill(e.firstChild, it);
     e.style.zIndex = z++; // not page order, since moving a pin in the page would load it again
   }
@@ -227,8 +236,19 @@ addEventListener('message', e => {
   const r = 600 / h; if (it.r && Math.abs(it.r / r - 1) < .01) return;
   it.r = r; it.h = Math.round(it.w / r); fold(board, [it]); save(); render();
 });
+/** A Figma link stays a link too, and is shown through Figma's own embed, so it follows the file as it changes. */
+function addFigma(link, at) {
+  const f = figmaOf(link.trim());
+  if (!f) { toast('That isn’t a link to a Figma file. In Figma, right-click a frame and choose Copy link to selection.'); return false; }
+  const it = {id: uid(), type: 'figma', kind: f.kind, key: f.key, w: 360, h: 270}; if (f.node) it.node = f.node; if (f.title) it.title = f.title;
+  it.from = pageOf(it); reveal(add([it], at));
+  if (!f.node && f.kind === 'design') toast('That link shows the whole page. For one frame, right-click it in Figma and choose Copy link to selection.');
+  return true;
+}
 async function addText(text, at) {
   const t = text.trim(); if (!t) return;
+  if (isSvg(t)) return void addFiles([new File([t], '', {type: 'image/svg+xml'})], at);
+  if (/^(<iframe\s[^>]*>(\s*<\/iframe>)?|\S+)$/i.test(t) && figmaOf(t)) return void addFigma(t, at); // other figma.com pages, such as Community, give their preview picture below
   if (/^(https?:\/\/)?([\w-]+\.)?(pinterest(\.[a-z]{2,3}){1,2}|pin\.it)\/\S+$/i.test(t)) return void addPin(t, at);
   if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#' + t.replace('#', '').toLowerCase()}], at));
   if (/^https?:\/\/([\w-]+\.)?pinimg\.com\//i.test(t)) return toast('Pinterest doesn’t let other sites copy its pictures. Right-click the picture there, choose Copy image, and paste that here.');
@@ -253,7 +273,7 @@ const fingers = new Map(); let act = null, tool = 'select', space = false;
 function setTool(t) { tool = t; canvas.classList.toggle('lasso', t === 'lasso'); for (const id of ['select', 'lasso']) $(id).setAttribute('aria-pressed', id === t); addMenu(false); }
 function stopAct(undoIt) {
   if (act?.moved && undoIt && act.before) { board.items = JSON.parse(act.before); render(); }
-  const had = act?.areas; act = null; if (had && undoIt) render(); $('loop').hidden = true; canvas.classList.remove('pan');
+  const had = act?.areas; act = null; guide(); if (had && undoIt) render(); $('loop').hidden = true; canvas.classList.remove('pan');
 }
 const span = () => { const [a, b] = [...fingers.values()]; return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1}; };
 canvas.addEventListener('pointerdown', e => {
@@ -285,17 +305,47 @@ canvas.addEventListener('pointermove', e => {
   }
   if (act.k === 'pan') { view.x = act.vx + dx; view.y = act.vy + dy; drawView(); }
   else if (act.k === 'move') { for (const [id, p] of act.from) { const i = byId(id); if (i) { i.x = Math.round(p.x + dx / view.z); i.y = Math.round(p.y + dy / view.z); } }
+    snapMove(e);
     const all = areas(board.items), i = byId(act.id), x = i.x + i.w / 2, y = i.y + i.h / 2, own = i.group && act.areas.get(i.group);
     for (const g of act.whole) if (all.has(g)) act.areas.set(g, all.get(g));
     act.over = act.whole.has(i.group) || (own && within(own, x, y)) ? null : groupAt(x, y, act.areas, i.group); render();
   }
   else if (act.k === 'size') {
-    const i = byId(act.id); if (!i) return; const w = act.w + dx / view.z, h = act.h + dy / view.z;
-    if (i.type === 'image' || i.type === 'type' || i.type === 'pin') { const f = clamp(Math.max(w / act.w, h / act.h), 40 / Math.min(act.w, act.h), 2e4 / Math.max(act.w, act.h)); i.w = Math.round(act.w * f); i.h = Math.round(act.h * f); if (act.size) i.size = clamp(act.size * f, 4, 2000); }
+    const i = byId(act.id); if (!i) return; const free = !['image', 'type', 'pin'].includes(i.type), [w, h] = snapSize(e, i, act.w + dx / view.z, act.h + dy / view.z, free);
+    if (!free) { const f = clamp(Math.max(w / act.w, h / act.h), 40 / Math.min(act.w, act.h), 2e4 / Math.max(act.w, act.h)); i.w = Math.round(act.w * f); i.h = Math.round(act.h * f); if (act.size) i.size = clamp(act.size * f, 4, 2000); }
     else { i.w = clamp(Math.round(w), 60, 2e4); i.h = clamp(Math.round(h), 40, 2e4); }
-    render();
+    if (act.near) guide(guides(holding([i], new Set()), act.near, true)); render();
   } else if (act.k === 'lasso') { act.pts.push([e.clientX, e.clientY]); $('loop').hidden = false; $('loop').firstElementChild.setAttribute('d', 'M' + act.pts.map(p => p.join(' ')).join('L') + 'Z'); }
 });
+/* Snapping. Hold Cmd or Ctrl to place things freely. */
+const loose = e => e.metaKey || e.ctrlKey;
+/** Everything on screen that isn't moving. */
+function still(moving) {
+  const lit = org.shown(), x = -view.x / view.z, y = -view.y / view.z, X = x + innerWidth / view.z, Y = y + innerHeight / view.z;
+  return board.items.filter(i => !moving.has(i.id) && (!lit || lit.has(i.id)) && i.x < X && i.x + i.w > x && i.y < Y && i.y + i.h > y);
+}
+function snapMove(e) {
+  if (loose(e)) return guide();
+  const held = board.items.filter(i => act.from.has(i.id)); if (!held.length) return;
+  const m = holding(held, act.whole), near = targets(still(act.from), m, act.whole.size > 0, new Set(held.map(i => i.group).filter(Boolean))), d = nudge(m, near, view.z);
+  for (const i of held) { i.x = Math.round(i.x + d.x); i.y = Math.round(i.y + d.y); }
+  guide(guides(holding(held, act.whole), near));
+}
+/** The size a drag asks for, nudged. Things that keep their shape follow whichever edge is closer to a match. */
+function snapSize(e, i, w, h, free) {
+  act.near = null; if (loose(e)) { guide(); return [w, h]; }
+  if (!free) { const f = Math.max(w / act.w, h / act.h); w = act.w * f; h = act.h * f; }
+  const m = holding([{...i, w, h}], new Set()), near = act.near = targets(still(new Map([[i.id]])), m, false, new Set(i.group ? [i.group] : [])), d = stretch(m, near, view.z);
+  if (free) return [w + d.x, h + d.y];
+  const f = d.x && (!d.y || Math.abs(d.x) <= Math.abs(d.y)) ? (w + d.x) / w : (h + d.y) / h; return [w * f, h * f];
+}
+/** Draws the lines and gaps something snapped to, or clears them. */
+function guide(g) {
+  const s = $('guides'), on = !!g && g.lines.length + g.gaps.length > 0; s.toggleAttribute('hidden', !on); if (!on) return;
+  const x = v => Math.round(v * view.z + view.x) + .5, y = v => Math.round(v * view.z + view.y) + .5;
+  s.children[0].setAttribute('d', g.gaps.map(b => `M${x(b.x)} ${y(b.y)}H${x(b.X)}V${y(b.Y)}H${x(b.x)}Z`).join(''));
+  s.children[1].setAttribute('d', g.lines.map(l => `M${x(l[0])} ${y(l[1])}L${x(l[2])} ${y(l[3])}`).join(''));
+}
 /** Starts a drag. A heading brings its whole group, and so does every last thing in one. */
 function hold() {
   act.whole = new Set(); act.areas = areas(board.items);
@@ -369,9 +419,11 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (e.key === ' ') space = false; }); addEventListener('blur', () => { space = false; });
 addEventListener('paste', e => {
   const files = [...e.clipboardData.files], text = e.clipboardData.getData('text/plain');
-  if (focus || (typing(e) && !(files.length && e.target.id === 'pinUrl'))) return;
+  if (focus || (typing(e) && !(files.length && e.target.id === 'linkUrl'))) return;
   if (files.length) addMenu(false);
-  if (files.length) addFiles(files); else if (text) addText(text);
+  if (files.length) addFiles(files);
+  else if (isLayers(e.clipboardData.getData('text/html'))) toast('Only Figma can read a plain copy. Right-click the frame there and choose Copy link to selection, or Copy as PNG, then paste that.', text.trim() ? {label: 'Paste the text', run: () => addText(text)} : null);
+  else if (text) addText(text);
 });
 addEventListener('dragover', e => { e.preventDefault(); if (!focus) canvas.classList.add('drop'); });
 addEventListener('dragleave', e => { if (!e.relatedTarget) canvas.classList.remove('drop'); });
@@ -382,10 +434,15 @@ addEventListener('drop', e => {
 });
 
 /* ---------- Toolbar ---------- */
+/** The kinds of link the Add menu takes. The button pressed turns into the field. */
+const LINKS = {
+  addPin: {name: 'Link to a pin', ask: 'Paste a pin’s link', add: addPin, tip: 'For just the picture, right-click it on Pinterest, choose Copy image, and paste it on the board.'},
+  addFigma: {name: 'Link to a Figma frame', ask: 'Paste a frame’s link', add: addFigma, tip: 'The file has to be open to anyone with the link. For a private one, right-click the frame in Figma, choose Copy as PNG, and paste it on the board.'},
+};
 const DRAWERS = ['add', 'view', 'tag', 'group'];
 /** Opens one of the toolbar's drawers, or closes them all. */
 function drawer(which) {
-  $('pinForm').hidden = $('pinTip').hidden = true; $('addPin').hidden = false;
+  $('linkForm').hidden = $('linkTip').hidden = true; for (const k in LINKS) $(k).hidden = false;
   for (const id of DRAWERS) { $(id + 'Pop').hidden = id !== which; $(id).setAttribute('aria-expanded', id === which); }
   if (which === 'tag' || which === 'group') { org.menu(which, true); $(which + 'Field').focus({preventScroll: true}); }
   else if (which) $(which + 'Pop').querySelector('button[aria-pressed=true],button').focus({preventScroll: true});
@@ -396,11 +453,15 @@ $('add').onclick = () => addMenu(opened() !== 'add'); $('view').onclick = () => 
 for (const id of ['tag', 'group']) $(id).onclick = () => drawer(opened() === id ? '' : id);
 $('addImage').onclick = () => { addMenu(false); $('file').click(); };
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
-$('addPin').onclick = () => { $('addPin').hidden = true; $('pinForm').hidden = $('pinTip').hidden = false; $('pinUrl').value = ''; $('pinUrl').focus(); };
-$('pinForm').onsubmit = async e => { e.preventDefault(); const v = $('pinUrl').value.trim(); if (v && await addPin(v)) { addMenu(false); $('add').focus(); } };
-$('pinUrl').onkeydown = e => { if (e.key === 'Escape') { addMenu(false); $('add').focus(); } };
+let linkKind = '';
+for (const k in LINKS) $(k).onclick = () => {
+  for (const o in LINKS) $(o).hidden = o === k; linkKind = k; $(k).after($('linkForm'), $('linkTip'));
+  const f = $('linkUrl'); $('linkForm').hidden = $('linkTip').hidden = false; f.value = ''; f.placeholder = LINKS[k].ask; f.setAttribute('aria-label', LINKS[k].name); $('linkTip').textContent = LINKS[k].tip; f.focus();
+};
+$('linkForm').onsubmit = async e => { e.preventDefault(); const v = $('linkUrl').value.trim(); if (v && await LINKS[linkKind].add(v)) { addMenu(false); $('add').focus(); } };
+$('linkUrl').onkeydown = e => { if (e.key === 'Escape') { addMenu(false); $('add').focus(); } };
 $('addNote').onclick = () => { addMenu(false); const a = add([noteItem('')]); reveal(a); openFocus(a[0]); };
-$('addColor').onclick = () => { addMenu(false); const a = add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#2340e8'}]); reveal(a); openFocus(a[0]); };
+$('addColor').onclick = () => { addMenu(false); const a = add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#2340e8'}]); reveal(a); openFocus(a[0]); recolor(true); };
 $('remove').onclick = remove;
 
 /* ---------- Tags and groups ---------- */
@@ -451,12 +512,33 @@ function layout() {
   const w = Math.round(it.w * k), h = Math.round(it.h * k), a = Math.max(w / 2, 90), b = h / 2;
   Object.assign(hero.style, {left: cx - w / 2 + 'px', top: cy - b + 'px', width: w + 'px', height: h + 'px'});
   if (it.type === 'type') hero.querySelector('.body').style.fontSize = it.size * k + 'px';
-  if (it.type === 'pin') fill(hero.querySelector('.body'), {...it, w, h});
+  if (it.type === 'pin' || it.type === 'figma') fill(hero.querySelector('.body'), {...it, w, h});
   ask.style.left = cx + 'px'; ask.style.top = cy + b + 22 + 'px';
   const at = tiny ? [[-W * .23, -b - 62], [W * .23, -b - 104], [-W * .23, b + 178], [W * .23, b + 220]]
     : [[-20, -b - 84], [-a - 170, -b * .5 - 10], [a + 190, -b * .55 - 20], [-Math.max(a, 150) - 130, b + 26], [Math.max(a, 150) + 150, b + 40]];
   const s = focus.s = tiny ? 84 : clamp(Math.min(W * .1, H * .15), 92, 136), edge = s * 1.25;
   spots.forEach((p, i) => { p.x = clamp(cx + at[i][0], edge, W - edge); p.y = clamp(cy + at[i][1], 80, H - 50); p.e.style.left = p.x + 'px'; p.e.style.top = p.y + 'px'; if (p.on) fan(p); });
+  if (focus.picker) placePicker();
+}
+/** Opens or closes the color picker. */
+function recolor(on, back) {
+  const p = focus?.picker, b = focus?.hero.querySelector('.swatch'); if (!b || on === !!p) return;
+  b.setAttribute('aria-expanded', on);
+  if (!on) { p.settle(); focus.picker = null; p.box.remove(); for (const s of focus.spots) s.e.classList.remove('under'); if (back) b.focus({preventScroll: true}); return; }
+  clearTimeout(overT); focus.spots.forEach(drop);
+  focus.picker = picker(focus.it.hex, {close: () => recolor(false, true), change(hex) {
+    const {it, hero} = focus, body = hero.querySelector('.body'); it.hex = hex; focus.edited = true;
+    Object.assign(body.style, {background: hex, color: inkOn(hex)}); body.querySelector('.hex').textContent = hex;
+  }});
+  focus.hero.after(focus.picker.box); placePicker(); focus.picker.shade.focus({preventScroll: true});
+}
+/** Beside the swatch, or over it where there is no room, leaving a strip of the color and its code. Never over the field below. */
+function placePicker() {
+  const {picker: {box}, hero} = focus, r = {x: hero.offsetLeft, y: hero.offsetTop, w: hero.offsetWidth, h: hero.offsetHeight}, w = 240; // its place at rest, even mid-flight
+  const over = r.x + r.w + GAP + w > innerWidth - GAP, end = r.y + r.h - (over ? 40 : 0), tall = Math.min(clamp(over ? 0 : r.h, 256, 320), end - 62);
+  const x = over ? clamp(r.x + r.w / 2 - w / 2, GAP, innerWidth - w - GAP) : r.x + r.w + GAP, y = end - tall;
+  box.classList.toggle('over', over); Object.assign(box.style, {left: x + 'px', top: y + 'px', height: tall + 'px'});
+  for (const s of focus.spots) { const t = s.e.querySelector('.tag'), a = t.offsetWidth / 2, b = t.offsetHeight / 2; s.e.classList.toggle('under', s.x + a > x - 4 && s.x - a < x + w + 4 && s.y + b > y - 4 && s.y - b < y + tall + 4); }
 }
 function openFocus(it) {
   if (focus) return;
@@ -465,7 +547,7 @@ function openFocus(it) {
   focus = {it, hero, spots: [], before: snap()};
   if (it.type === 'note' || it.type === 'type') {
     if (it.type === 'note') { const t = el('textarea'); t.value = it.text; t.placeholder = 'Write a note'; t.maxLength = 5000; t.setAttribute('aria-label', 'Note'); body.textContent = ''; t.oninput = () => { focus.it.text = t.value; focus.edited = true; }; body.append(t); }
-  } else if (it.type === 'color') { const c = el('input'); c.type = 'color'; c.value = it.hex; c.setAttribute('aria-label', 'Change color'); c.oninput = () => { const {it} = focus; it.hex = c.value; focus.edited = true; body.style.background = it.hex; body.style.color = inkOn(it.hex); body.querySelector('.hex').textContent = it.hex; }; body.append(c); }
+  } else if (it.type === 'color') { const b = btn('swatch', null, () => recolor(!focus.picker)); b.setAttribute('aria-label', 'Change color'); b.setAttribute('aria-expanded', false); body.append(b); }
   hero.append(tagLine());
   const ask = focus.ask = el('div', 'ask'), form = el('form'), input = el('input'), go = btn('go', null), foot = focus.foot = el('p', 'foot');
   input.placeholder = 'Or describe...'; input.setAttribute('aria-label', 'Describe what you want'); input.maxLength = 80; input.enterKeyHint = 'search';
@@ -480,7 +562,7 @@ function openFocus(it) {
   (it.type === 'note' && !it.text ? hero.querySelector('textarea') : root).focus({preventScroll: true});
 }
 function closeFocus() {
-  if (!focus) return; const {it, hero, before, edited} = focus, root = $('focus'), e = els.get(it.id);
+  if (!focus) return; recolor(false); const {it, hero, before, edited} = focus, root = $('focus'), e = els.get(it.id);
   document.activeElement?.blur?.(); // lets an open tag field save itself first
   if (it.type === 'note' && !it.text.trim() && board.items.includes(it)) { focus = null; remember(before); board.items = board.items.filter(i => i !== it); changed(); }
   else { focus = null; if (edited) { remember(before); changed(); } }
@@ -513,7 +595,7 @@ const link = (text, href) => { const a = el('a', '', text); a.href = href; a.tar
 /** The line under the input: where pictures come from. Pixabay asks for this to be shown. */
 function sources() {
   const {foot, it} = focus; foot.replaceChildren();
-  if (it.from) foot.append(it.type === 'pin' ? 'This pin: ' : 'This image: ', link(it.credit || new URL(it.from).hostname.replace(/^www\./, ''), it.from), '. ');
+  if (it.from) foot.append(it.type === 'pin' ? 'This pin: ' : it.type === 'figma' ? 'This frame: ' : 'This image: ', link(it.credit || new URL(it.from).hostname.replace(/^www\./, ''), it.from), it.type === 'figma' ? '. It shows if its file is open to anyone with the link. ' : '. ');
   if (db) foot.append('Pictures from ', link('Pixabay', 'https://pixabay.com/'), ', logos from ', link('Simple Icons', 'https://simpleicons.org/'));
   else foot.append('Showing sample pieces. ', btn('', 'Sign in', () => openDialog()), ' to search.');
 }
@@ -599,7 +681,8 @@ async function describe(q) {
   if (!list.length) { f.foot.textContent = db ? `Nothing found for “${q}”. Try fewer words.` : `No sample pieces match “${q}”. Try “retro” or “botanical”.`; return; }
   sources(); for (const o of f.spots) drop(o); f.spots[0]?.e.remove(); const s = f.spots[0] = makeSpot(q, 0); s.load = p.load; layout(); s.pinned = true; pick(s);
 }
-$('focus').addEventListener('click', e => { if (e.target !== $('focus')) return; const p = focus?.spots.find(p => p.pinned); p ? drop(p) : closeFocus(); });
+$('focus').addEventListener('pointerdown', e => { if (focus?.picker && e.target !== $('focus') && !e.target.closest('.picker,.swatch')) recolor(false); });
+$('focus').addEventListener('click', e => { if (e.target !== $('focus')) return; if (focus?.picker) return recolor(false); const p = focus?.spots.find(p => p.pinned); p ? drop(p) : closeFocus(); });
 $('focus').addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.matches('textarea,.ask input')) { e.stopPropagation(); closeFocus(); } });
 $('focus').addEventListener('focusin', () => $('focus').scrollTo(0, 0));
 addEventListener('resize', () => { if (focus) { if (focus.spots.length > 4 && small()) offer(); layout(); } });
@@ -669,6 +752,7 @@ function clean(i) {
       for (const k of ['title', 'credit']) if (typeof i[k] === 'string') o[k] = i[k].slice(0, 200);
       if (/^https?:\/\//.test(i.from) && URL.canParse(i.from)) o.from = String(i.from).slice(0, 2000);
     } else if (i.type === 'pin') { if (!/^\d{5,25}$/.test(i.pin)) return null; o.pin = String(i.pin); if (i.r) o.r = num(i.r, .01, 100); o.from = `https://www.pinterest.com/pin/${o.pin}/`; }
+    else if (i.type === 'figma') { if (!isFigma(i)) return null; Object.assign(o, {kind: i.kind, key: i.key}); if (i.node) o.node = i.node; if (typeof i.title === 'string') o.title = i.title.slice(0, 200); o.from = pageOf(o); }
     else if (i.type === 'color') o.hex = hex(i.hex);
     else if (i.type === 'note' || i.type === 'type') {
       o.text = String(i.text ?? '').slice(0, 5000); o.hex = hex(i.hex);

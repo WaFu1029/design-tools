@@ -33,12 +33,18 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 /* A pin is Pinterest's own widget (pin.html), always laid out 600px wide and scaled to the item. */
 .is-pin .body{background:none}
 .is-pin iframe{color-scheme:light;position:absolute;left:0;top:0;width:600px;border:0;transform-origin:0 0;pointer-events:none}
-.hero.is-pin iframe{pointer-events:auto}
+.hero:is(.is-pin,.is-figma) iframe{pointer-events:auto}
+/* A Figma frame is Figma's own embed, laid out 800px wide and scaled to the item. */
+.is-figma iframe{color-scheme:light;position:absolute;left:0;top:0;width:800px;border:0;transform-origin:0 0;pointer-events:none}
 /* Tags hold their size on screen as you zoom out, up to the 24px left free above every item. */
 .tags{position:absolute;left:0;bottom:calc(100% + 5px*var(--k));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 calc(10.5px*var(--k))/1.2 var(--grot);letter-spacing:-.01em;color:var(--soft);pointer-events:none}
 .grip{position:absolute;right:calc(-6px*var(--k));bottom:calc(-6px*var(--k));width:calc(18px*var(--k));height:calc(18px*var(--k));cursor:nwse-resize}
 .sel .grip::after{content:"";position:absolute;inset:calc(3px*var(--k));background:var(--field);border:calc(1.5px*var(--k)) solid var(--ink);border-radius:2px}
 .loop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:color-mix(in srgb,var(--ink) 6%,transparent);stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4}
+/* What a drag snapped to: lines it shares, and even gaps */
+.guides{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;stroke:var(--snap);stroke-width:1;fill:none}
+.guides path:first-child{fill:var(--snap);fill-opacity:.35;stroke:none}
+:root{--snap:#2f5bff}html[data-theme=dark]{--snap:#8fa4ff}
 
 .empty{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;pointer-events:none;padding:20px}
 .empty p{margin:0;font:400 20px/1.3 var(--grot);max-width:22em}
@@ -129,7 +135,6 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .hero{position:absolute;transform-origin:0 0;border-radius:3px}
 .hero.is-type{display:grid;place-items:center}
 .hero textarea{position:absolute;inset:0;width:100%;height:100%;padding:20px;border:0;border-radius:4px;background:none;color:inherit;font:400 18px/1.35 Geist,sans-serif;resize:none}
-.hero input[type=color]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .name-tags{position:absolute;left:0;bottom:calc(100% + 2px);max-width:100%;padding:4px 0;border:0;background:none;color:var(--soft);font:400 12px/1.2 var(--grot);text-align:left;cursor:text;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .name-tags:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px);padding:6px 10px;border-radius:3px;background:var(--paper);outline:0!important;text-decoration:none}

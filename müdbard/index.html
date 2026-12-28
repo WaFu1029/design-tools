@@ -28,6 +28,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Space+Grotesk:wght@400;500&display=swap">
 <link rel="stylesheet" href="nav.css">
 <link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="picker.css">
 </head>
 <body>
 <nav class="nav" id="nav" aria-label="müdbard">
@@ -58,6 +59,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
 <main id="page">
   <div class="canvas" id="canvas" tabindex="-1" aria-label="Board">
     <div class="world" id="world"></div>
+    <svg class="guides" id="guides" hidden aria-hidden="true"><path/><path/></svg>
     <svg class="loop" id="loop" hidden aria-hidden="true"><path/></svg>
   </div>
   <div class="empty" id="empty" hidden><p>Drop images here, or paste them. The plus button adds notes and colors too.</p></div>
@@ -88,8 +90,9 @@ at.grid = get('mudbard-grid') || 'dots'; }
     <div class="pop" id="addPop" hidden>
       <button id="addImage" type="button">Images from your device</button>
       <button id="addPin" type="button">Pinterest link</button>
-      <form id="pinForm" hidden><input id="pinUrl" inputmode="url" autocomplete="off" placeholder="Paste a pin’s link" aria-label="Link to a pin" aria-describedby="pinTip"><button type="submit">Add</button></form>
-      <p id="pinTip" hidden>For just the picture, right-click it on Pinterest, choose Copy image, and paste it on the board.</p>
+      <button id="addFigma" type="button">Figma link</button>
+      <form id="linkForm" hidden><input id="linkUrl" inputmode="url" autocomplete="off" aria-describedby="linkTip"><button type="submit">Add</button></form>
+      <p id="linkTip" hidden></p>
       <button id="addNote" type="button">Note</button>
       <button id="addColor" type="button">Color</button>
     </div>
