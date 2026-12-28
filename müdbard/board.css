@@ -28,7 +28,7 @@ body{background:#fafafa}
 .is-note .body{padding:16px;font-size:16px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
 .hex{position:absolute;left:10px;bottom:8px;font-family:var(--grot);font-size:12px}
 /* A pin is Pinterest's own embed, always laid out 345px wide and scaled to the item. */
-.is-pin .body{background:#fff}
+.is-pin .body{background:none}
 .is-pin iframe{position:absolute;left:0;top:0;width:345px;border:0;transform-origin:0 0;pointer-events:none}
 .hero.is-pin iframe{pointer-events:auto}
 /* Tags hold their size on screen as you zoom out, up to the 24px left free above every item. */
