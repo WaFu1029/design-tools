@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>müdbard</title>
+<title>Müdbard</title>
 <meta name="description" content="A moodboard built for organizing. Collect inspiration, tag it, group it, and find what belongs together.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="müdbard">
+<meta property="og:title" content="Müdbard">
 <meta property="og:description" content="A moodboard built for organizing. Collect inspiration, tag it, group it, and find what belongs together.">
 <meta property="og:url" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/">
 <meta property="og:image" content="https://wafu1029.github.io/design-tools/m%C3%BCdbard/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A müdbard board of tagged images">
+<meta property="og:image:alt" content="A Müdbard board of tagged images">
 <meta name="twitter:card" content="summary_large_image">
 <script>
 // Set before anything draws, so the page never flashes the wrong colors.
@@ -31,13 +31,13 @@ at.grid = get('mudbard-grid') || 'dots'; }
 <link rel="stylesheet" href="picker.css">
 </head>
 <body>
-<nav class="nav" id="nav" aria-label="müdbard">
+<nav class="nav" id="nav" aria-label="Müdbard">
   <div class="sheet"></div>
-  <a class="logo" href="./" aria-label="müdbard home">
+  <a class="logo" href="./" aria-label="Müdbard home">
     <svg width="22" viewBox="0 0 162 62" fill="currentColor" aria-hidden="true"><circle cx="31" cy="31" r="31"/><circle cx="131" cy="31" r="31"/><path d="M31 24.5h100v13H31z"/></svg>
   </a>
   <button class="top" id="toggle" type="button" aria-expanded="false" aria-controls="about">
-    <span class="name">müdbard</span><span class="at" id="boardName"></span><span class="sign" aria-hidden="true"></span>
+    <span class="name">Müdbard</span><span class="at" id="boardName"></span><span class="sign" aria-hidden="true"></span>
   </button>
   <button class="cta" id="connect" type="button">Sign in</button>
   <div class="clip">
@@ -99,7 +99,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
     </div>
     <div class="pop" id="addPop" hidden>
       <button id="addImage" type="button">Images from your device</button>
-      <button id="addPin" type="button">Pinterest link</button>
+      <button id="addLink" type="button">Image link</button>
       <button id="addFigma" type="button">Figma link</button>
       <form id="linkForm" hidden><input id="linkUrl" inputmode="url" autocomplete="off" aria-describedby="linkTip"><button type="submit">Add</button></form>
       <p id="linkTip" hidden></p>
@@ -118,7 +118,7 @@ at.grid = get('mudbard-grid') || 'dots'; }
   <div id="signedOut">
     <p>Sign in to keep your boards online. Then Claude can read them, group them and add to them, on the Claude plan you already have.</p>
     <button class="main" id="google" type="button">Continue with Google</button>
-    <p id="here" hidden>To sign in locally, open müdbard at <a href="http://127.0.0.1:8000/m%C3%BCdbard/">127.0.0.1:8000</a>.</p>
+    <p id="here" hidden>To sign in locally, open Müdbard at <a href="http://127.0.0.1:8000/m%C3%BCdbard/">127.0.0.1:8000</a>.</p>
     <p>By continuing you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy policy</a>.</p>
   </div>
   <div id="signedIn" hidden>

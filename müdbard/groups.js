@@ -1,7 +1,7 @@
 // Tags and groups, as plain functions over a board's items. The connector (supabase/functions/mcp) reads and writes the
-// same two fields: `tags`, up to 6 on each thing, and `group`, the one group a thing is in. A group's heading is an item
+// same two fields: `tags`, up to MAX on each thing, and `group`, the one group a thing is in. A group's heading is an item
 // of its own, with `head` set, so a group can also stand empty.
-export const GAP = 10, LABEL = 24;
+export const GAP = 10, LABEL = 24, MAX = 20;
 const HEAD = {type: 'type', head: true, hex: '#141414', font: 'BDO Grotesk', size: 40, h: 52};
 const headWide = name => Math.max(280, Math.ceil(name.length * HEAD.size * .62));
 

@@ -1,10 +1,10 @@
 import * as store from './online/store.js';
 import {sync} from './online/sync.js';
 import {CONNECTOR, API, supabase} from './online/config.js';
-import {pull, inkOn, lch, firstTags} from './color.js';
+import {pull, inkOn, lch} from './color.js';
 import {firstBoard, sample} from './samples.js';
-import {related, ideas} from './related.js';
-import {areas, within, touch, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
+import {related, ideas, looksOf, crowded} from './related.js';
+import {MAX, areas, within, touch, groupsOn, prune, swapTag, join, leave, tidyGroup} from './groups.js';
 import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
 import {MOST, placesOf, arrange, matches, settle, adopt, refit, cleanConfig} from './configs.js';
@@ -77,12 +77,13 @@ async function digest(blob) {
   const px = g.getImageData(0, 0, 56, 56).data;
   let clear = false; for (let i = 3; i < px.length; i += 4) if (px[i] < 250) { clear = true; break; }
   const out = await new Promise(r => c.toBlob(r, clear ? 'image/webp' : 'image/jpeg', .88)); // Safari makes a PNG instead of WebP
-  return {blob: out, r: c.width / c.height, pal: pull(px)};
+  return {blob: out, r: c.width / c.height, pal: pull(px), sure: looksOf({pal: pull(px, 16)}).sure}; // small strong colors blur away in the short palette
 }
-async function keepImage(blob, wide = 280) {
+/** `known` tags it with what its colors plainly say. The less certain tags are only offered, in the focus view and the Tag menu. */
+async function keepImage(blob, wide = 280, known = true) {
   const d = await digest(blob), f = {id: uid(), blob: d.blob, at: Date.now()};
   await store.put('blobs', f); blobs.set(f.id, f.blob); urls.set(f.id, Promise.resolve(URL.createObjectURL(f.blob)));
-  return {id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal};
+  return setTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal}, known ? d.sure : []);
 }
 /** Images Claude added arrive as plain files. Pulls their colors, and lightens the heavy ones for next time. */
 async function finishImages(b) {
@@ -98,14 +99,14 @@ async function finishImages(b) {
 }
 
 /* ---------- Tags ---------- */
-/** The shape shared with Claude's connector: up to 6 short tags in Title Case, no brackets. */
+/** The shape shared with Claude's connector: up to MAX short tags in Title Case, no brackets. */
 function cleanTags(list) {
   const out = []; if (!Array.isArray(list)) return out;
   for (const t of list) {
     const s = typeof t === 'string' ? t.replace(/[[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim().replace(/(^|[\s-])\p{Ll}/gu, c => c.toUpperCase()) : '';
     if (s && !out.some(o => o.toLowerCase() === s.toLowerCase())) out.push(s);
   }
-  return out.slice(0, 6);
+  return out.slice(0, MAX);
 }
 const setTags = (it, tags) => { const t = cleanTags(tags); if (t.length) it.tags = t; else delete it.tags; return it; };
 const label = it => it.tags?.length ? `[${it.tags.join(', ')}]` : '';
@@ -143,10 +144,10 @@ function render() {
   const here = new Set(board.items.map(i => i.id)), lit = org.shown();
   if (lit) for (const id of sel) if (!lit.has(id)) sel.delete(id); // never act on something hidden by the filter
   for (const [id, e] of els) if (!here.has(id)) { e.remove(); els.delete(id); }
-  let z = 0;
+  let z = 0; const tight = crowded(board.items);
   for (const it of board.items) {
     const e = els.get(it.id) || world.appendChild(make(it)), land = e.classList.contains('land');
-    e.className = `item ${looks(it)}${sel.has(it.id) ? ' sel' : ''}${land ? ' land' : ''}${it.head ? ' head' : ''}${lit && !lit.has(it.id) ? ' dim' : ''}${focus?.it.id === it.id ? ' away' : ''}`;
+    e.className = `item ${looks(it)}${sel.has(it.id) ? ' sel' : ''}${land ? ' land' : ''}${it.head ? ' head' : ''}${tight.has(it.id) ? ' tight' : ''}${lit && !lit.has(it.id) ? ' dim' : ''}${focus?.it.id === it.id ? ' away' : ''}`;
     e.style.transform = `translate(${it.x}px,${it.y}px)`; e.style.width = it.w + 'px'; e.style.height = it.h + 'px'; e.style.setProperty('--h', it.h + 'px');
     e.children[1].textContent = label(it); e.tabIndex = lit && !lit.has(it.id) ? -1 : 0;
     e.setAttribute('aria-label', it.head ? `Group ${it.group}` : [it.title || (it.type === 'note' || it.type === 'type' ? it.text.slice(0, 80) || 'Empty note' : it.type === 'color' ? it.hex : it.type === 'pin' ? 'Pin from Pinterest' : it.type === 'figma' ? 'Frame from Figma' : 'Image'), it.tags?.join(', ')].filter(Boolean).join('. '));
@@ -222,10 +223,12 @@ function reveal(items) { // only move the view when something landed out of sigh
 }
 async function addFiles(files, at) {
   const pics = files.filter(f => f.type.startsWith('image/')), made = []; let bad = files.length - pics.length;
-  for (const f of pics) try { const it = await keepImage(f); setTags(it, firstTags(it.pal)); it.title = f.name.replace(/\.\w+$/, '').slice(0, 200); made.push(it); } catch { bad++; }
+  for (const f of pics) try { const it = await keepImage(f); it.title = f.name.replace(/\.\w+$/, '').slice(0, 200); made.push(it); } catch { bad++; }
   if (made.length) reveal(add(made, at));
   if (bad) toast(`${countOf(bad, 'file')} couldn’t be opened as an image.`);
 }
+/** A swatch's tags follow its color: what the old one said comes off, what the new one says goes on, and the person's own stay. */
+const swatch = (it, hex) => { const old = it.hex ? looksOf(it).sure : []; it.hex = hex; return setTags(it, [...looksOf(it).sure, ...(it.tags || []).filter(t => !old.includes(t))]); };
 const noteItem = text => ({id: uid(), type: 'note', w: 240, h: 120, text, hex: '#ffe27a'});
 /** Pinterest's terms bar copying pins, so a pin stays a link and is shown through Pinterest's own embed. */
 async function addPin(link, at) {
@@ -254,19 +257,38 @@ function addFigma(link, at) {
   if (!f.node && f.kind === 'design') toast('That link shows the whole page. For one frame, right-click it in Figma and choose Copy link to selection.');
   return true;
 }
+const isFrame = t => /^(<iframe\s[^>]*>(\s*<\/iframe>)?|\S+)$/i.test(t) && figmaOf(t); // other figma.com pages, such as Community, give their preview picture
+const PINTEREST = /^(https?:\/\/)?([\w-]+\.)?(pinterest(\.[a-z]{2,3}){1,2}|pin\.it)\/\S+$/i;
+/** Adds the picture behind a link to an image, or to a page with one. Pins and Figma frames work too. */
+async function addLink(link, at) {
+  let t = link.trim(); if (isFrame(t)) return addFigma(t, at); if (PINTEREST.test(t)) return addPin(t, at);
+  if (!/^https?:/i.test(t)) t = 'https://' + t;
+  if (/\s/.test(t) || !URL.canParse(t) || !new URL(t).hostname.includes('.')) { toast('That isn’t a link. It should look like example.com/picture.jpg.'); return false; }
+  if (/^https?:\/\/([\w-]+\.)?pinimg\.com\//i.test(t)) { toast('Pinterest doesn’t let other sites copy its pictures. Right-click the picture there, choose Copy image, and paste that here.'); return false; }
+  try {
+    const got = db ? await (await import('./online/find.js')).grab(db, t) : {blob: await (await fetch(t)).blob(), page: t}, it = await keepImage(got.blob);
+    setTags(it, firstTags(it.pal)); it.from = got.page || t; reveal(add([it], at)); return true;
+  } catch { toast(db ? 'No image could be read from that link. Save the picture and drop it here.' : 'That site won’t share its picture with this page. Save it and drop the file here.'); return false; }
+}
 async function addText(text, at) {
   const t = text.trim(); if (!t) return;
   if (isSvg(t)) return void addFiles([new File([t], '', {type: 'image/svg+xml'})], at);
+<<<<<<< HEAD
+  if (isFrame(t)) return void addFigma(t, at);
+  if (PINTEREST.test(t) || /^https?:\/\/\S+$/i.test(t)) return void addLink(t, at);
+  if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#' + t.replace('#', '').toLowerCase()}], at));
+=======
   if (/^(<iframe\s[^>]*>(\s*<\/iframe>)?|\S+)$/i.test(t) && figmaOf(t)) return void addFigma(t, at); // other figma.com pages, such as Community, give their preview picture below
   if (/^(https?:\/\/)?([\w-]+\.)?(pinterest(\.[a-z]{2,3}){1,2}|pin\.it)\/\S+$/i.test(t)) return void addPin(t, at);
-  if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#' + t.replace('#', '').toLowerCase()}], at));
+  if (/^#?[0-9a-f]{6}$/i.test(t)) return void reveal(add([swatch({id: uid(), type: 'color', w: 160, h: 160}, '#' + t.replace('#', '').toLowerCase())], at));
   if (/^https?:\/\/([\w-]+\.)?pinimg\.com\//i.test(t)) return toast('Pinterest doesn’t let other sites copy its pictures. Right-click the picture there, choose Copy image, and paste that here.');
   if (/^https?:\/\/\S+$/.test(t)) {
     try {
       const got = db ? await (await import('./online/find.js')).grab(db, t) : {blob: await (await fetch(t)).blob(), page: t}, it = await keepImage(got.blob);
-      setTags(it, firstTags(it.pal)); it.from = got.page || t; return void reveal(add([it], at));
+      it.from = got.page || t; return void reveal(add([it], at));
     } catch { return toast(db ? 'No image could be read from that link. Save the picture and drop it here.' : 'That site won’t share its picture with this page. Save it and drop the file here.'); }
   }
+>>>>>>> ca02f3a (Name colors correctly, tag generously when sure, and allow 20 tags)
   reveal(add([noteItem(t.slice(0, 5000))], at));
 }
 function remove() {
@@ -446,7 +468,7 @@ addEventListener('drop', e => {
 /* ---------- Toolbar ---------- */
 /** The kinds of link the Add menu takes. The button pressed turns into the field. */
 const LINKS = {
-  addPin: {name: 'Link to a pin', ask: 'Paste a pin’s link', add: addPin, tip: 'For just the picture, right-click it on Pinterest, choose Copy image, and paste it on the board.'},
+  addLink: {name: 'Link to an image', ask: 'Paste an image’s link', add: addLink, get tip() { return db ? 'A link to a page works too, and brings in its main picture.' : 'Many sites only share their pictures here once you’re signed in.'; }},
   addFigma: {name: 'Link to a Figma frame', ask: 'Paste a frame’s link', add: addFigma, tip: 'The file has to be open to anyone with the link. For a private one, right-click the frame in Figma, choose Copy as PNG, and paste it on the board.'},
 };
 const DRAWERS = ['add', 'view', 'config', 'tag', 'group'];
@@ -469,10 +491,14 @@ for (const k in LINKS) $(k).onclick = () => {
   for (const o in LINKS) $(o).hidden = o === k; linkKind = k; $(k).after($('linkForm'), $('linkTip'));
   const f = $('linkUrl'); $('linkForm').hidden = $('linkTip').hidden = false; f.value = ''; f.placeholder = LINKS[k].ask; f.setAttribute('aria-label', LINKS[k].name); $('linkTip').textContent = LINKS[k].tip; f.focus();
 };
-$('linkForm').onsubmit = async e => { e.preventDefault(); const v = $('linkUrl').value.trim(); if (v && await LINKS[linkKind].add(v)) { addMenu(false); $('add').focus(); } };
+$('linkForm').onsubmit = async e => {
+  e.preventDefault(); const v = $('linkUrl').value.trim(), go = $('linkForm').querySelector('button'); if (!v || go.disabled) return;
+  go.disabled = true; let done; try { done = await LINKS[linkKind].add(v); } finally { go.disabled = false; }
+  if (done && opened() === 'add') { addMenu(false); $('add').focus(); }
+};
 $('linkUrl').onkeydown = e => { if (e.key === 'Escape') { addMenu(false); $('add').focus(); } };
 $('addNote').onclick = () => { addMenu(false); const a = add([noteItem('')]); reveal(a); openFocus(a[0]); };
-$('addColor').onclick = () => { addMenu(false); const a = add([{id: uid(), type: 'color', w: 160, h: 160, hex: '#2340e8'}]); reveal(a); openFocus(a[0]); recolor(true); };
+$('addColor').onclick = () => { addMenu(false); const a = add([swatch({id: uid(), type: 'color', w: 160, h: 160}, '#2340e8')]); reveal(a); openFocus(a[0]); recolor(true); };
 $('remove').onclick = remove;
 
 /* ---------- Tags and groups ---------- */
@@ -578,10 +604,10 @@ function layout() {
 function recolor(on, back) {
   const p = focus?.picker, b = focus?.hero.querySelector('.swatch'); if (!b || on === !!p) return;
   b.setAttribute('aria-expanded', on);
-  if (!on) { p.settle(); focus.picker = null; p.box.remove(); for (const s of focus.spots) s.e.classList.remove('under'); if (back) b.focus({preventScroll: true}); return; }
+  if (!on) { p.settle(); focus.picker = null; around(); p.box.remove(); for (const s of focus.spots) s.e.classList.remove('under'); if (back) b.focus({preventScroll: true}); return; }
   clearTimeout(overT); focus.spots.forEach(drop);
   focus.picker = picker(focus.it.hex, {close: () => recolor(false, true), change(hex) {
-    const {it, hero} = focus, body = hero.querySelector('.body'); it.hex = hex; focus.edited = true;
+    const {it, hero} = focus, body = hero.querySelector('.body'); swatch(it, hex); focus.edited = true;
     Object.assign(body.style, {background: hex, color: inkOn(hex)}); body.querySelector('.hex').textContent = hex;
   }});
   focus.hero.after(focus.picker.box); placePicker(); focus.picker.shade.focus({preventScroll: true});
@@ -670,7 +696,7 @@ function fitting() {
 function tagIt(v) {
   const {it, guess} = focus, name = guess.tags.find(t => t.toLowerCase() === v.toLowerCase()) || cleanTags([v])[0], had = it.tags || []; if (!name) return;
   if (had.some(t => t.toLowerCase() === name.toLowerCase())) return toast(`This already has “${name}”.`);
-  if (had.length >= 6) return toast('A thing can have up to 6 tags. Take one off first.');
+  if (had.length >= MAX) return toast(`A thing can have up to ${MAX} tags. Take one off first.`);
   if (!guess.tags.includes(name)) org.keep(name);
   step(() => setTags(it, [...had, name])); around(); focus.input.focus({preventScroll: true});
 }
@@ -788,7 +814,7 @@ async function deleteBoard(b) {
 const byName = () => boards.sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true}));
 function newBoard(name, items = [], extra) { const b = {id: uid(), name, items, at: Date.now(), ...extra}; boards.push(b); byName(); show(b); save(); return b; }
 async function sampleBoard() {
-  const items = await Promise.all(firstBoard.map(async ({name, x, y}) => { const s = await sample(name); return {...setTags(await keepImage(s.blob, s.w), s.tags), h: s.h, x, y, title: name}; }));
+  const items = await Promise.all(firstBoard.map(async ({name, x, y}) => { const s = await sample(name); return {...setTags(await keepImage(s.blob, s.w, false), s.tags), h: s.h, x, y, title: name}; }));
   return newBoard('Sample board', items, {sample: SEED});
 }
 /** Everything that comes from outside passes through here before it touches the page. */
@@ -901,7 +927,7 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText(CONN
 addEventListener('hashchange', () => { if (readHash()) openWanted(true); });
 async function resume() {
   const q = new URLSearchParams(location.search), back = q.has('code'), h = new URLSearchParams(location.hash.slice(1)), no = q.get('error_description') || h.get('error_description');
-  if (no) { history.replaceState(null, '', location.pathname); console.warn('müdbard sign-in', no); toast((q.get('error') || h.get('error')) === 'access_denied' ? 'Signing in was cancelled.' : 'Signing in didn’t work. Try again.'); }
+  if (no) { history.replaceState(null, '', location.pathname); console.warn('Müdbard sign-in', no); toast((q.get('error') || h.get('error')) === 'access_denied' ? 'Signing in was cancelled.' : 'Signing in didn’t work. Try again.'); }
   try { const w = sessionStorage.getItem('mudbard-wanted'); if (w) { wanted ||= w; sessionStorage.removeItem('mudbard-wanted'); } } catch {}
   let had = false; try { had = Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); } catch {}
   if (!had && !back) return void openWanted(true);

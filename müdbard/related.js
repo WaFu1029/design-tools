@@ -1,9 +1,11 @@
 // What the focus view shows around a thing: the person's own things that have something in common with it, and tags that
 // would likely fit. Everything comes from their boards. Nothing is looked up anywhere else.
 import {low, hasTag, tagsOn} from './groups.js';
-import {lab, rgb} from './color.js';
+import {lab, rgb, looks} from './color.js';
 
 const colors = i => i.type === 'color' ? [{hex: i.hex, w: 1}] : (i.pal || []).slice(0, 4);
+/** What an item's own colors say: {sure, maybe}. */
+export const looksOf = i => looks(colors(i).length ? i.type === 'color' ? colors(i) : i.pal : []);
 const points = new Map(), point = hex => { if (!points.has(hex)) points.set(hex, lab(rgb(hex))); return points.get(hex); };
 /** How far a's main colors are from the nearest ones in b, weighted by how much of a they cover. */
 function far(a, b) {
@@ -33,7 +35,7 @@ export function related(item, board, boards, max) {
   return [...tags.slice(0, max - out.length), ...out];
 }
 
-/** Every tag and every group on the open board, likeliest first, judged by the things most like this one. */
+/** Tags and groups to offer: what the item's own colors say, then every tag and every group on the open board, likeliest first, judged by the things most like this one. */
 export function ideas(item, board, boards) {
   const tags = new Map(), groups = new Map(), all = others(item, board, boards);
   for (const [k, t] of tagsOn(all.map(o => o.i))) tags.set(k, {name: t.name, score: Math.min(t.n, 20) / 100});
@@ -44,8 +46,19 @@ export function ideas(item, board, boards) {
   }
   for (const t of tagsOn(all.map(o => o.i)).values()) if (t.n === 1) tags.get(low(t.name)).score *= .1; // a tag on one thing is usually its own name
   for (const i of board.items) if (i.head && !groups.has(i.group)) groups.set(i.group, 0);
+  const look = looksOf(item), seen = [...look.sure, ...look.maybe].filter(t => !hasTag(item, t)).map(t => tags.get(low(t))?.name || t);
   return {
-    tags: [...tags.values()].filter(t => !hasTag(item, t.name)).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).map(t => t.name),
+    tags: [...seen, ...[...tags.values()].filter(t => !hasTag(item, t.name) && !seen.includes(t.name)).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).map(t => t.name)],
     groups: [...groups].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(g => g[0]),
   };
+}
+
+/** Ids of things whose line of tags has something else lying over its place. Theirs is drawn inside instead. */
+export function crowded(items) {
+  const out = new Set();
+  for (const i of items) if (i.tags?.length) {
+    const X = i.x + Math.min(i.w, i.tags.join(', ').length * 6 + 12), y = i.y - 18;
+    if (items.some(o => o !== i && o.x < X && o.x + o.w > i.x && o.y < i.y && o.y + o.h > y)) out.add(i.id);
+  }
+  return out;
 }

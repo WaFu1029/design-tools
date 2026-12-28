@@ -22,7 +22,7 @@ export function sync(db, user, page) {
 
   const queue = job => line = line.then(() => off ? null : job()).then(() => { retry = 0; warned = ''; }, e => {
     if (off) return;
-    console.warn('müdbard sync', e);
+    console.warn('Müdbard sync', e);
     // The database's own limits are worth saying out loud. Anything else is likely the network: try again later.
     if (e.code === 'P0001' && warned !== e.message) page.stuck(warned = e.message);
     dirty = true; clearTimeout(pushT); pushT = setTimeout(() => queue(all), Math.min(6e4, 2000 * 2 ** retry++));

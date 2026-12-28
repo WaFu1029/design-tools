@@ -1,12 +1,12 @@
 // The organizer: a panel that lists a board's groups and tags, filters by them and manages them, and the two menus
 // that tag or group whatever is selected.
-import {low, tidyGroup, hasTag, tagsOn, groupsOn, swapTag, join, leave, renameGroup, ungroup, tidy} from './groups.js';
+import {MAX, low, tidyGroup, hasTag, tagsOn, groupsOn, swapTag, join, leave, renameGroup, ungroup, tidy} from './groups.js';
+import {looksOf} from './related.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
 const things = n => `${n} ${n === 1 ? 'thing' : 'things'}`;
-const MAX = 6;
 
 /** Tags someone made themselves stay in the list even when nothing has them. Kept in this browser. */
 const made = {
@@ -163,7 +163,12 @@ export function organizer(page) {
   const menus = {
     tag: {
       field: $('tagField'), list: $('tagList'), order: [],
-      rows() { return allTags().map(t => t.name); },
+      /** What the colors of at least half of what is selected say comes first, then every tag. */
+      rows() {
+        const s = chosen(), n = new Map(), all = allTags().map(t => t.name); for (const i of s) for (const c of [...looksOf(i).sure, ...looksOf(i).maybe]) n.set(c, (n.get(c) || 0) + 1);
+        const first = [...n].filter(([, k]) => k * 2 >= s.length).sort((a, b) => b[1] - a[1]).map(([c]) => all.find(t => low(t) === low(c)) || c);
+        return [...first, ...all.filter(t => !first.includes(t))];
+      },
       state(name) { const s = chosen(), n = s.filter(i => hasTag(i, name)).length; return n === 0 ? 'false' : n === s.length ? 'true' : 'mixed'; },
       make: v => page.cleanTags([v])[0], word: 'New tag',
       run(name) {

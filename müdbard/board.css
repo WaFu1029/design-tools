@@ -38,6 +38,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .is-figma iframe{color-scheme:light;position:absolute;left:0;top:0;width:800px;border:0;transform-origin:0 0;pointer-events:none}
 /* Tags hold their size on screen as you zoom out, up to the 24px left free above every item. */
 .tags{position:absolute;left:0;bottom:calc(100% + 5px*var(--k));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 calc(10.5px*var(--k))/1.2 var(--grot);letter-spacing:-.01em;color:var(--soft);pointer-events:none}
+.tight .tags{bottom:auto;top:calc(5px*var(--k));left:calc(5px*var(--k));max-width:calc(100% - 10px*var(--k));padding:calc(3px*var(--k)) calc(6px*var(--k));border-radius:3px;background:var(--paper)}
 .grip{position:absolute;right:calc(-6px*var(--k));bottom:calc(-6px*var(--k));width:calc(18px*var(--k));height:calc(18px*var(--k));cursor:nwse-resize}
 .sel .grip::after{content:"";position:absolute;inset:calc(3px*var(--k));background:var(--field);border:calc(1.5px*var(--k)) solid var(--ink);border-radius:2px}
 .loop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:color-mix(in srgb,var(--ink) 6%,transparent);stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4}
@@ -192,7 +193,8 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .ask input::placeholder,.pop input::placeholder{color:var(--soft);opacity:1}
 .go{width:41px;padding:0;display:grid;place-items:center;background:var(--ink);color:var(--on)}
 /* The item's own tags, then two rows of tags or groups that would fit */
-.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;justify-content:safe center;gap:4px;margin-bottom:10px}
+.ask>.chips:first-child{max-height:104px;overflow-y:auto}
 .fits{align-content:flex-start;margin:4px 0 10px;height:68px;overflow:hidden}
 .chips button,.tools2 button{height:32px;padding:0 12px;border:0;border-radius:3px;background:var(--paper);color:inherit;font:inherit;letter-spacing:-.14px;white-space:nowrap;cursor:pointer}
 .chips button span{margin-left:8px;color:var(--soft)}
