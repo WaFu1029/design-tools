@@ -180,6 +180,16 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .dlg p,.dlg ol{margin:0}.dlg ol{padding-left:18px;display:grid;gap:6px}
 .dlg a{color:inherit;text-underline-offset:3px}
 .dlg .x{position:absolute;top:8px;right:8px;width:36px;height:36px;border:0;background:none;color:inherit;font:400 20px/1 var(--grot);cursor:pointer}
+/* Settings and signing in: as wide as the navbar, with bigger text */
+#dlg{width:min(600px,calc(100vw - 32px));padding:32px;font-size:16px;line-height:24px}
+#dlg>div{gap:16px;margin-top:16px}
+#dlg h2{font-size:26px;letter-spacing:-.5px}
+#dlg h3{margin-top:24px;font-size:18px;line-height:24px}
+#dlg ol{padding-left:22px;gap:10px}
+#dlg .main{height:48px}
+#dlg .x{top:16px;right:16px;font-size:24px}
+#dlg .addr{padding:12px 16px}
+#dlg code{font-size:14px}
 .main{height:40px;padding:0 16px;border:0;border-radius:3px;background:var(--ink);color:var(--on);font:inherit;font-weight:500;cursor:pointer}
 .main:disabled{opacity:.5}
 .plain{justify-self:start;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
@@ -212,5 +222,5 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .new input{flex:1;min-width:0;height:40px;padding:0 10px;border:0;border-radius:3px;background:var(--field);color:inherit;font:inherit}
 .new input::placeholder{color:var(--soft);opacity:1}
 
-@media(max-width:719px){.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}}
+@media(max-width:719px){#dlg{padding:20px}#dlg .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

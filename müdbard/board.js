@@ -727,10 +727,12 @@ function account() { $('settings').textContent = user ? 'Settings' : 'Sign in'; 
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
 const LOCAL = 'http://127.0.0.1:8000', preview = ['127.0.0.1', 'localhost'].includes(location.hostname) && location.origin !== LOCAL && !API.startsWith('http://127.');
 $('google').disabled = preview; $('here').hidden = !preview;
-function openDialog(title = user ? 'Settings' : 'Sign in') { $('dlgTitle').textContent = title; if (!$('dlg').open) $('dlg').showModal(); }
+/** Opens a window with nothing else left open behind it. */
+function openWindow(d) { drawer(''); if ($('nav').classList.contains('open')) $('toggle').click(); if (!d.open) d.showModal(); }
+function openDialog(title = user ? 'Settings' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); }
 $('connect').onclick = () => openDialog(user ? 'Connect Claude' : 'Sign in');
 $('settings').onclick = () => openDialog();
-$('myBoards').onclick = () => { rowEdit = null; listBoards(); $('newName').value = ''; $('toggle').click(); $('mine').showModal(); };
+$('myBoards').onclick = () => { rowEdit = null; listBoards(); $('newName').value = ''; openWindow($('mine')); };
 $('mine').onclick = e => { if (e.target === $('mine') || e.target.closest('.x')) $('mine').close(); };
 $('mine').onclose = () => { rowEdit = null; };
 $('mine').addEventListener('keydown', e => { if (e.key === 'Escape' && rowEdit) { e.preventDefault(); const {id} = rowEdit; rowEdit = null; drawBoards(id); } });
