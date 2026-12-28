@@ -1,12 +1,15 @@
 /* The board: a dotted canvas of loose items, and the focus view around one of them. */
-:root{--grot:"Space Grotesk",Geist,sans-serif;--press:#e8e8e8;--field:#fff;--dot:#c9c9c9;--lit:#333;--veil:rgba(17,17,17,.25);--faint:.09;
+:root{--grot:"Space Grotesk",Geist,sans-serif;--press:#e8e8e8;--field:#fff;--dot:#c9c9c9;--rule:#e6e6e6;--lit:#333;--veil:rgba(17,17,17,.25);--faint:.09;
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='26' viewBox='0 0 24 26'%3E%3Cpath d='M3 2.5l16.5 9-7.4 2.2-3.7 7.1z' fill='%23fff' stroke='%23111' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2,default}
-html[data-theme=dark]{--press:#333;--field:#151515;--dot:#3a3a3a;--lit:#d4d4d4;--veil:rgba(0,0,0,.6);--faint:.13}
+html[data-theme=dark]{--press:#333;--field:#151515;--dot:#3a3a3a;--rule:#262626;--lit:#d4d4d4;--veil:rgba(0,0,0,.6);--faint:.13}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 [hidden]{display:none!important}
 
 .canvas{position:fixed;inset:0;overflow:hidden;cursor:var(--arrow);touch-action:none;user-select:none;-webkit-user-select:none;
   background-image:radial-gradient(circle,var(--dot) 1px,transparent 1.3px)}
+[data-grid=grid] .canvas{background-image:linear-gradient(var(--rule) 1px,transparent 1px),linear-gradient(90deg,var(--rule) 1px,transparent 1px)}
+[data-grid=lines] .canvas{background-image:linear-gradient(var(--rule) 1px,transparent 1px)}
+[data-grid=none] .canvas{background-image:none}
 .canvas:focus{outline:none}
 .canvas.lasso{cursor:crosshair}
 .canvas.pan{cursor:grabbing}
@@ -51,13 +54,17 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .box button:hover,.pop button:hover{background:var(--press)}
 .box button[aria-pressed=true],.box button[aria-expanded=true]{background:var(--ink);color:var(--on)}
 .box:has([aria-expanded=true]) [aria-pressed=true]:not(:hover){background:none;color:inherit}
-html:not([data-theme=dark]) .sun,[data-theme=dark] .moon{display:none}
 #picked{position:absolute;left:calc(100% + 8px);top:0}
 #picked button{padding:0 10px;white-space:nowrap}
 .dock svg,.go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
 .pop{position:absolute;left:50%;bottom:calc(100% + 8px);translate:-50% 0;width:232px;padding:8px;display:grid;grid-template-columns:minmax(0,1fr);gap:4px;animation:rise var(--move)}
 @keyframes rise{from{clip-path:inset(100% 0 0)}to{clip-path:inset(0)}}
 .pop button{height:32px;padding:0 10px;letter-spacing:-.14px;text-align:left}
+.pick{display:flex;gap:4px;flex-wrap:wrap}
+.pop .pick p{flex:0 0 100%;padding:4px 10px 2px;color:var(--soft);font-size:14px;line-height:18.2px}
+.pop .pick button{flex:1;padding:0;text-align:center}
+.pop .pick button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+#viewPop{gap:10px}
 .pop form{display:flex;gap:4px}
 .pop input{flex:1;min-width:0;height:32px;padding:0 10px;border:0;border-radius:3px;background:var(--field);color:inherit;font:inherit;outline:0!important}
 .pop p{margin:0;padding:2px 10px 6px;color:var(--soft);font-size:12px;line-height:16px}
@@ -101,12 +108,11 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .ask input:focus{background:var(--press)}
 .ask input::placeholder,.pop input::placeholder{color:var(--soft);opacity:1}
 .go{width:41px;padding:0;display:grid;place-items:center;background:var(--ink);color:var(--on)}
-/* Sits where the toolbar was */
-.bin{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));translate:-50% 0;height:32px;padding:0 16px;border:0;border-radius:3px;background:var(--paper);color:inherit;font:inherit;cursor:pointer;animation:pop 350ms cubic-bezier(.4,0,.2,1) backwards}
+.bin{display:block;margin:10px auto 0;height:32px;padding:0 16px;border:0;border-radius:3px;background:var(--paper);color:inherit;font:inherit;cursor:pointer}
 .bin:hover{background:var(--press)}
 .foot{margin:8px 0 0;min-height:18px;text-align:center;font-size:13px;color:var(--soft)}
 .foot a,.foot button{padding:0;border:0;background:none;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.out :is(.tag,.tile,.ask,.bin,.name-tags){opacity:0;transition:opacity 150ms;animation:none}
+.out :is(.tag,.tile,.ask,.name-tags){opacity:0;transition:opacity 150ms;animation:none}
 
 .toast{position:fixed;z-index:20;left:50%;bottom:64px;translate:-50% 0;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:3px;background:var(--ink);color:var(--on)}
 .toast.up{bottom:auto;top:66px} /* clear of the open add menu */

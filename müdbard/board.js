@@ -284,7 +284,7 @@ const typing = e => e.target.matches?.('input,textarea') || $('dlg').open;
 addEventListener('keydown', e => {
   if (typing(e)) return;
   const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey, it = e.target.closest?.('.item');
-  if (e.key === 'Escape' && !$('nav').classList.contains('open')) { if (focus) closeFocus(); else if (!$('addPop').hidden) { addMenu(false); $('add').focus(); } else if (act) stopAct(true); else { sel.clear(); setTool('select'); render(); } return; }
+  if (e.key === 'Escape' && !$('nav').classList.contains('open')) { if (focus) closeFocus(); else if (opened()) { const id = opened(); drawer(''); $(id).focus(); } else if (act) stopAct(true); else { sel.clear(); setTool('select'); render(); } return; }
   if (focus) { if ((e.key === 'Delete' || e.key === 'Backspace') && !cmd) { e.preventDefault(); bin(); } return; }
   if (cmd && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
   else if (cmd && k === 'y') { e.preventDefault(); redo(); }
@@ -299,7 +299,7 @@ addEventListener('keydown', e => {
   else if (/^arrow/.test(k) && (sel.size || it)) {
     e.preventDefault(); if (!sel.size) sel.add(it.dataset.id); if (!e.repeat) remember(); const d = e.shiftKey ? 10 : 1;
     for (const i of board.items) if (sel.has(i.id)) { i.x += k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0; i.y += k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; } changed();
-  } else if (k === 'v') setTool('select'); else if (k === 'l') setTool('lasso'); else if (k === 'd') setTheme(!dark()); else if (k === 'a') { e.preventDefault(); addMenu(true); }
+  } else if (k === 'v') setTool('select'); else if (k === 'l') setTool('lasso'); else if (k === 'a') { e.preventDefault(); addMenu(true); }
 });
 addEventListener('keyup', e => { if (e.key === ' ') space = false; }); addEventListener('blur', () => { space = false; });
 addEventListener('paste', e => {
@@ -317,9 +317,15 @@ addEventListener('drop', e => {
 });
 
 /* ---------- Toolbar ---------- */
-function addMenu(open) { $('pinForm').hidden = $('pinTip').hidden = true; $('addPin').hidden = false; $('addPop').hidden = !open; $('add').setAttribute('aria-expanded', open); if (open) $('addImage').focus({preventScroll: true}); }
+/** Opens one of the toolbar's drawers, or closes both. */
+function drawer(which) {
+  $('pinForm').hidden = $('pinTip').hidden = true; $('addPin').hidden = false;
+  for (const id of ['add', 'view']) { $(id + 'Pop').hidden = id !== which; $(id).setAttribute('aria-expanded', id === which); }
+  if (which) $(which + 'Pop').querySelector('button[aria-pressed=true],button').focus({preventScroll: true});
+}
+const addMenu = open => drawer(open ? 'add' : ''), opened = () => ['add', 'view'].find(id => !$(id + 'Pop').hidden);
 $('select').onclick = () => setTool('select'); $('lasso').onclick = () => setTool(tool === 'lasso' ? 'select' : 'lasso');
-$('add').onclick = () => addMenu($('addPop').hidden);
+$('add').onclick = () => addMenu(opened() !== 'add'); $('view').onclick = () => drawer(opened() === 'view' ? '' : 'view');
 $('addImage').onclick = () => { addMenu(false); $('file').click(); };
 $('file').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
 $('addPin').onclick = () => { $('addPin').hidden = true; $('pinForm').hidden = $('pinTip').hidden = false; $('pinUrl').value = ''; $('pinUrl').focus(); };
@@ -330,13 +336,18 @@ $('addColor').onclick = () => { addMenu(false); const a = add([{id: uid(), type:
 $('remove').onclick = remove;
 
 const dark = () => document.documentElement.dataset.theme === 'dark';
-function setTheme(on) {
-  if (on) document.documentElement.dataset.theme = 'dark'; else delete document.documentElement.dataset.theme;
-  try { localStorage.setItem('mudbard-theme', on ? 'dark' : 'light'); } catch {}
-  nameTheme(); render();
+const OS = matchMedia('(prefers-color-scheme:dark)'), kept = (k, or) => { try { return localStorage.getItem(k) || or; } catch { return or; } };
+/** Theme and background: remembered here, and set before the first paint by the script in index.html. */
+const chosen = {theme: kept('mudbard-theme', 'system'), grid: kept('mudbard-grid', 'dots')};
+function drawLook() {
+  const at = document.documentElement.dataset, was = dark();
+  if (chosen.theme === 'dark' || (chosen.theme === 'system' && OS.matches)) at.theme = 'dark'; else delete at.theme;
+  at.grid = chosen.grid;
+  for (const [id, v] of [['themes', chosen.theme], ['grids', chosen.grid]]) for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.value === v);
+  if (board && was !== dark()) render();
 }
-function nameTheme() { $('theme').title = (dark() ? 'Light' : 'Dark') + ' mode (D)'; $('theme').setAttribute('aria-label', (dark() ? 'Light' : 'Dark') + ' mode'); }
-$('theme').onclick = () => setTheme(!dark()); nameTheme();
+for (const [id, k] of [['themes', 'theme'], ['grids', 'grid']]) $(id).onclick = e => { const v = e.target.value; if (!v) return; chosen[k] = v; try { localStorage.setItem('mudbard-' + k, v); } catch {} drawLook(); };
+OS.addEventListener('change', drawLook); drawLook();
 
 /* ---------- Focus view ---------- */
 let focus = null; // {it, hero, spots, ask, foot}
@@ -350,7 +361,7 @@ function layout() {
   if (it.type === 'type') hero.querySelector('.body').style.fontSize = it.size * k + 'px';
   if (it.type === 'pin') fill(hero.querySelector('.body'), {...it, w, h});
   ask.style.left = cx + 'px'; ask.style.top = cy + b + 22 + 'px';
-  const at = tiny ? [[-W * .23, -b - 62], [W * .23, -b - 104], [-W * .23, b + 148], [W * .23, b + 190]]
+  const at = tiny ? [[-W * .23, -b - 62], [W * .23, -b - 104], [-W * .23, b + 178], [W * .23, b + 220]]
     : [[-20, -b - 84], [-a - 170, -b * .5 - 10], [a + 190, -b * .55 - 20], [-Math.max(a, 150) - 130, b + 26], [Math.max(a, 150) + 150, b + 40]];
   const s = focus.s = tiny ? 84 : clamp(Math.min(W * .1, H * .15), 92, 136), edge = s * 1.25;
   spots.forEach((p, i) => { p.x = clamp(cx + at[i][0], edge, W - edge); p.y = clamp(cy + at[i][1], 80, H - 50); p.e.style.left = p.x + 'px'; p.e.style.top = p.y + 'px'; if (p.on) fan(p); });
@@ -368,7 +379,7 @@ function openFocus(it) {
   input.placeholder = 'Or describe...'; input.setAttribute('aria-label', 'Describe what you want'); input.maxLength = 80; input.enterKeyHint = 'search';
   go.type = 'submit'; go.setAttribute('aria-label', 'Find'); go.innerHTML = '<svg viewBox="0 0 20 20"><rect x="2" y="2" width="16" height="16" rx="2.5"/><path d="M13.5 6.5v4H7M9 8l-2.5 2.5L9 13"/></svg>';
   form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (q) describe(q); };
-  form.append(input, go); foot.setAttribute('role', 'status'); ask.append(form, foot); root.replaceChildren(hero, ask, btn('bin', 'Delete', bin));
+  form.append(input, go); foot.setAttribute('role', 'status'); ask.append(form, foot, btn('bin', 'Delete', bin)); root.replaceChildren(hero, ask);
   sources(); offer();
   root.hidden = false; root.classList.remove('out'); document.body.classList.add('focusing'); page.inert = true; els.get(it.id).classList.add('away');
   layout();
@@ -623,7 +634,7 @@ async function resume() {
 let toastT = 0;
 function hideToast() { clearTimeout(toastT); $('toast').hidden = true; }
 function toast(msg, action) {
-  const t = $('toast'); t.replaceChildren(el('span', '', msg)); t.classList.toggle('up', !$('addPop').hidden);
+  const t = $('toast'); t.replaceChildren(el('span', '', msg)); t.classList.toggle('up', !!opened());
   if (action) t.append(btn('', action.label, () => { hideToast(); action.run(); }));
   t.hidden = false; clearTimeout(toastT); toastT = setTimeout(hideToast, action ? 9000 : 4500);
 }
