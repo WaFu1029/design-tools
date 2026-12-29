@@ -17,6 +17,7 @@ import {palette, contrast} from './palette.js';
 import {boardsPage} from './boards.js';
 import {connectSteps} from './apps.js';
 import {linkedApps} from './online/linked.js';
+import {deleteAccount} from './online/leave.js';
 import {openPage, pageOpen, onPage, startPages} from './pages.js';
 import {figmaOf, isFigma, pageOf, embedOf, isSvg, isLayers} from './figma.js';
 
@@ -1354,7 +1355,7 @@ function account() {
     });
     off.setAttribute('aria-label', `Disconnect ${a.name}`); say.append(el('b', '', a.name), el('span', '', lastSeen(a.seen))); li.append(say, off); return li;
   }));
-  $('signedOut').hidden = $('keep').hidden = $('signIn').hidden = !!user; $('signedIn').hidden = $('signOut').hidden = !user; $('address').textContent = CONNECTOR;
+  $('signedOut').hidden = $('keep').hidden = $('signIn').hidden = !!user; $('signedIn').hidden = $('signOut').hidden = $('leaveRow').hidden = !user; $('address').textContent = CONNECTOR;
   $('whoTitle').textContent = user ? user.email || 'Signed in' : 'Not signed in'; $('who').textContent = user ? 'Your boards are saved online.' : 'Your boards are saved in this browser only.';
 }
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
@@ -1383,6 +1384,33 @@ $('signOut').onclick = async () => {
   await cloud?.stop(); const client = db; cloud = user = db = null; await client?.auth.signOut({scope: 'local'});
   linked.stop(); await forgetAccount(); org.forget(); try { localStorage.removeItem('mudbard-user'); } catch {}
   $('google').disabled = preview; account(); toast('Signed out. Your boards are in your account.');
+};
+/** Deleting the account. Nothing here is cleared until the server says the account is gone. */
+let leaving = false;
+$('leave').onclick = () => {
+  const n = boards.filter(b => !b.sample).length;
+  $('leaveWhat').textContent = `This deletes ${user.email || 'your account'}${n ? `, ${n > 1 ? `all ${n} boards` : 'your board'} and everything on ${n > 1 ? 'them' : 'it'}` : ''}.`;
+  $('leaveSaid').hidden = true; openWindow($('leaveDlg'));
+};
+$('leaveNo').onclick = () => $('leaveDlg').close();
+$('leaveDlg').onclick = e => { if (!leaving && (e.target === $('leaveDlg') || e.target.closest('.x'))) $('leaveDlg').close(); };
+$('leaveDlg').addEventListener('cancel', e => { if (leaving) e.preventDefault(); });
+$('leaveYes').onclick = async () => {
+  if (leaving || !user) return;
+  const client = db, who = user, busy = on => { leaving = on; $('leaveYes').disabled = $('leaveNo').disabled = on; $('leaveYes').textContent = on ? 'Deleting…' : 'Delete my account'; };
+  busy(true); $('leaveSaid').hidden = true; if (focus) closeFocus(); flush();
+  await cloud?.stop(); // nothing may be sent while things are being deleted
+  try { await deleteAccount(client, who.id); }
+  catch (e) {
+    console.warn('Müdbard delete account', e); busy(false);
+    $('leaveSaid').textContent = 'Your account couldn’t be deleted. Check your connection and try again. If you’d rather keep it, reload the page.'; $('leaveSaid').hidden = false; return;
+  }
+  cloud = user = db = null; await client.auth.signOut({scope: 'local'}).catch(() => {});
+  // Every board was the account's, also one that hadn't been sent yet. The pictures and what was worked out about them go too.
+  linked.stop(); await forgetAccount(); for (const b of [...boards]) if (!b.sample && b !== board) await forget(b.id); if (!board.sample && board.items.length) await forget(board.id);
+  for (const f of await store.all('blobs')) await store.del('blobs', f.id); see.prune(new Set());
+  org.forget(); try { localStorage.removeItem('mudbard-user'); } catch {}
+  busy(false); $('leaveDlg').close(); $('google').disabled = preview; account(); openPage(''); toast('Your account is deleted.', null, 4000);
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(CONNECTOR); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000); } catch { getSelection().selectAllChildren($('address')); } };
 addEventListener('hashchange', () => { if (readHash()) openWanted(true); });

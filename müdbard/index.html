@@ -142,6 +142,7 @@
     <div class="set"><h2>Account</h2><div class="rows">
       <div><div><h3 id="whoTitle"></h3><p id="who"></p></div><button class="act" id="signOut" type="button" hidden>Sign out</button><button class="act" id="signIn" type="button">Sign in</button></div>
       <div><div><h3>AI app</h3><p id="appNote">Let Claude, ChatGPT or another app sort your boards with you.</p></div><button class="act" id="connectApp" type="button">Connect</button></div>
+      <div id="leaveRow" hidden><div><h3>Delete account</h3><p>Deletes your account and every board in it, for good.</p></div><button class="act" id="leave" type="button">Delete</button></div>
     </div></div>
   </section>
 </div>
@@ -164,6 +165,18 @@
     <div class="addr"><code id="address"></code><button class="plain" id="copy" type="button">Copy</button></div>
     <div class="apps" id="apps" role="group" aria-label="Your AI app"></div>
     <div class="howto" id="howto" aria-live="polite"></div>
+  </div>
+</dialog>
+<dialog class="dlg" id="leaveDlg" aria-labelledby="leaveTitle">
+  <button class="x" type="button" aria-label="Close">×</button>
+  <h2 id="leaveTitle" tabindex="-1" autofocus>Delete your account?</h2>
+  <div>
+    <p id="leaveWhat"></p>
+    <p>AI apps you connected lose access. Deleting it here also clears this browser, but another browser or the Mac app may keep its own copy until you clear it there.</p>
+    <p><b>This can’t be undone.</b></p>
+    <p id="leaveSaid" role="status" hidden></p>
+    <button class="main" id="leaveYes" type="button">Delete my account</button>
+    <button class="plain" id="leaveNo" type="button">Cancel</button>
   </div>
 </dialog>
 <script src="nav.js"></script>
