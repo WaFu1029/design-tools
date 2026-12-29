@@ -284,7 +284,7 @@ function nameColors(b) {
   fold(b, list); persist(b); cloud?.push();
 }
 /** How new notes look: {hex, ink, px}, where no `ink` means black or white, whichever reads better, and no `px` the usual text size. Kept in this browser. */
-const PLAIN = {hex: '#ffe27a'}, SIZES = [12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 80, 96], pxOf = i => i.px || 16, isPx = v => SIZES.includes(v) && v !== 16, isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const PLAIN = {hex: '#ffe27a'}, SIZES = [5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64, 80, 96], pxOf = i => i.px || 16, isPx = v => SIZES.includes(v) && v !== 16, isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const noteLook = {
   get now() { try { const c = JSON.parse(localStorage.getItem('mudbard-note')); return isHex(c?.hex) ? {hex: c.hex, ...isHex(c.ink) && {ink: c.ink}, ...isPx(c.px) && {px: c.px}} : PLAIN; } catch { return PLAIN; } },
   set now(c) { try { sameLook(c, PLAIN) ? localStorage.removeItem('mudbard-note') : localStorage.setItem('mudbard-note', JSON.stringify({hex: c.hex, ink: c.ink, px: c.px})); } catch {} },
@@ -946,7 +946,7 @@ function letterAt(body, {x, y}) {
   return node?.nodeType === 3 && body.contains(node) ? c ? c.offset : r.startOffset : body.textContent.length;
 }
 /** Keeps the field as tall as its words, or as the note. The note's own padding stays free to drag it by. */
-function sizeField() { const {field: t, it} = focus; t.style.height = '0'; t.style.height = Math.max(t.scrollHeight, (it.base || it.h) - 32) + 'px'; }
+function sizeField() { const {field: t, it, hero} = focus, own = it.base || it.h; hero.style.setProperty('--h', own + 'px'); t.style.height = '0'; t.style.height = Math.max(t.scrollHeight, own - 32) + 'px'; }
 /** Ends the writing. `how` is true when something else comes next, 'click' for a click on an empty spot, and nothing for a key. */
 function putDown(how) {
   recolor(false); const {it, hero, ask, before, edited, fresh, from, went} = focus; focus = null; ask.remove(); hero.firstChild.replaceChildren();
@@ -962,9 +962,9 @@ function region() {
   const {l, r} = org.inset, v = visualViewport, end = v && v.scale === 1 ? v.offsetTop + v.height : innerHeight;
   return {x: l + GAP, y: zen ? 20 : $('changed').hidden ? 62 : 102, X: innerWidth - r - GAP, Y: Math.min(innerHeight - (zen ? 20 : 66), end - GAP)};
 }
-/** Moves the board just enough to have the whole note in view, and closer if its words are too small to read. Finishing goes back. */
+/** Moves the board just enough to have the whole note in view, and closer, up to full size, if its words are too small to read. Finishing goes back. */
 function bring() {
-  const {it, hero} = focus, R = region(), px = pxOf(it), z = px * view.z < 11 ? Math.max(view.z, Math.min(14 / px, (R.X - R.x) / it.w)) : view.z, top = zen ? 0 : LABEL, w = it.w * z, h = hero.offsetHeight * z + (zen ? 0 : 54);
+  const {it, hero} = focus, R = region(), px = pxOf(it), z = px * view.z < 11 ? Math.max(view.z, Math.min(1, 14 / px, (R.X - R.x) / it.w)) : view.z, top = zen ? 0 : LABEL, w = it.w * z, h = hero.offsetHeight * z + (zen ? 0 : 54);
   let x = (it.x + it.w / 2) * view.z + view.x - w / 2, y = (it.y + it.h / 2) * view.z + view.y - it.h * z / 2;
   if (w <= R.X - R.x) x = clamp(x, R.x, R.X - w); if (h + top <= R.Y - R.y) y = clamp(y, R.y + top, R.Y - h);
   const to = {x: x - it.x * z, y: y - it.y * z, z}; if (Math.hypot(to.x - view.x, to.y - view.y) < 1 && z === view.z) return;
