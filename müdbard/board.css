@@ -315,8 +315,15 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .apps{display:flex;flex-wrap:wrap;gap:4px}
 .apps button{height:36px;padding:0 12px;border:0;border-radius:3px;background:var(--press);color:inherit;font:400 14px/1 Geist,sans-serif;letter-spacing:-.14px;cursor:pointer}
 .apps button[aria-pressed=true]{background:var(--ink);color:var(--on)}
+#gone:empty{display:none}
+.mine{display:grid;gap:10px}
+.mine ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.mine li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-radius:3px;background:var(--press)}
+.mine li div{min-width:0;overflow-wrap:anywhere}
+.mine b{display:block;font-weight:500}
+.mine span{color:var(--soft);font-size:14px;line-height:20px}
 .howto{display:grid;gap:16px}
-.howto .quiet{color:var(--soft);font-size:14px;line-height:20px}
+:is(.howto,.mine) .quiet{color:var(--soft);font-size:14px;line-height:20px}
 /* Settings and signing in: as wide as the navbar, with bigger text */
 #dlg{width:min(600px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-width:none;padding:32px;font-size:16px;line-height:24px}
 #dlg:has(#signedIn:not([hidden])){margin-top:max(16px,7dvh);max-height:calc(100dvh - 16px - max(16px,7dvh))} /* so the picker stays put as the steps change length */

@@ -1307,17 +1307,34 @@ async function signedIn(client, who, fresh) {
   if (came.length && board !== came.at(-1)) show(came.at(-1));
   toast(boards.length > 1 ? 'You’re signed in. Open the menu for My boards.' : 'You’re signed in. This board is saved online now.');
 }
-/** Once an AI app is connected, the button says so. It still opens the steps, to connect another. */
-const linked = linkedApps((names, added) => {
+/** While a connected AI app still comes by, the button says so. It opens the steps either way, and the list of apps to disconnect. */
+const linked = linkedApps(added => {
   account(); if (!added) return;
   if ($('dlg').open) $('dlg').close();
   toast(`${added} is connected.`);
 });
 const listed = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+function lastSeen(at) {
+  if (!at) return 'Allowed to use your boards';
+  const day = t => new Date(t).setHours(0, 0, 0, 0), ago = Math.round((day(Date.now()) - day(at)) / 864e5);
+  return `Last active ${ago < 1 ? 'today' : ago < 2 ? 'yesterday' : `on ${new Date(at).toLocaleDateString('en-US', {month: 'long', day: 'numeric', ...(new Date(at).getFullYear() !== new Date().getFullYear() && {year: 'numeric'})})}`}`;
+}
 function account() {
-  const apps = linked.names(), on = apps.length ? `You’ve connected ${listed(apps)}.` : '';
-  $('connectApp').textContent = apps.length ? 'Connect another' : 'Connect'; $('appNote').textContent = on || 'Let Claude, ChatGPT or another app sort your boards with you.';
-  $('connect').textContent = on ? 'Connected' : user ? 'Connect AI' : 'Sign in'; $('useWith').textContent = on ? `${on} To connect another app, use the same address.` : 'Use Müdbard with the AI app you already have. Every app takes the same address.'; $('signedOut').hidden = $('keep').hidden = $('signIn').hidden = !!user; $('signedIn').hidden = $('signOut').hidden = !user; $('address').textContent = CONNECTOR;
+  const apps = linked.list(), now = apps.filter(a => a.on).map(a => a.name);
+  $('connectApp').textContent = apps.length ? 'Manage' : 'Connect';
+  $('appNote').textContent = now.length ? `${listed(now)} ${now.length > 1 ? 'are' : 'is'} connected.` : apps.length ? `${listed(apps.map(a => a.name))} ${apps.length > 1 ? 'haven’t' : 'hasn’t'} been active lately.` : 'Let Claude, ChatGPT or another app sort your boards with you.';
+  $('connect').textContent = now.length ? 'Connected' : user ? 'Connect AI' : 'Sign in';
+  $('useWith').textContent = apps.length ? 'To connect another app, use the same address.' : 'Use Müdbard with the AI app you already have. Every app takes the same address.';
+  $('mine').hidden = !apps.length;
+  $('mineList').replaceChildren(...apps.map(a => {
+    const li = el('li'), say = el('div'), off = btn('plain', 'Disconnect', async () => {
+      off.disabled = true;
+      try { await linked.remove(a.name); $('gone').textContent = `${a.name} is disconnected. It can take up to an hour to lose access.`; $('dlgTitle').focus(); }
+      catch (e) { console.warn(e); off.disabled = false; $('gone').textContent = 'That didn’t work. Check your connection and try again.'; }
+    });
+    off.setAttribute('aria-label', `Disconnect ${a.name}`); say.append(el('b', '', a.name), el('span', '', lastSeen(a.seen))); li.append(say, off); return li;
+  }));
+  $('signedOut').hidden = $('keep').hidden = $('signIn').hidden = !!user; $('signedIn').hidden = $('signOut').hidden = !user; $('address').textContent = CONNECTOR;
   $('whoTitle').textContent = user ? user.email || 'Signed in' : 'Not signed in'; $('who').textContent = user ? 'Your boards are saved online.' : 'Your boards are saved in this browser only.';
 }
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
@@ -1325,7 +1342,7 @@ const LOCAL = 'http://127.0.0.1:8000', preview = ['127.0.0.1', 'localhost'].incl
 $('google').disabled = preview; $('here').hidden = !preview;
 /** Opens a window with nothing else left open behind it. */
 function openWindow(d) { drawer(''); if ($('nav').classList.contains('open')) $('toggle').click(); if (!d.open) d.showModal(); }
-function openDialog(title = user ? 'Connect AI' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); if (user) linked.watch(true); }
+function openDialog(title = user ? 'Connect AI' : 'Sign in') { $('dlgTitle').textContent = title; $('gone').textContent = ''; openWindow($('dlg')); if (user) linked.watch(true); }
 $('dlg').addEventListener('close', () => linked.watch(false));
 connectSteps($('apps'), $('howto'));
 $('connect').onclick = $('connectApp').onclick = $('signIn').onclick = () => openDialog();
