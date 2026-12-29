@@ -484,7 +484,8 @@ function up(e) {
   } else if (!a.moved && a.empty) { if (focus?.place) closeFocus('click'); else if (sel.size) { sel.clear(); render(); } else if (zen && e.pointerType !== 'mouse') tellZen(); }
 }
 canvas.addEventListener('pointerover', e => { const id = e.pointerType === 'mouse' && !e.buttons && e.target.closest('.item')?.dataset.id; if (!id || !byId(id)?.about) peek(); else if (id !== peeked) peek(id); });
-canvas.addEventListener('pointerleave', () => peek());
+canvas.addEventListener('pointerleave', () => { mouse = null; peek(); });
+let mouse = null; canvas.addEventListener('pointermove', e => { mouse = e.pointerType === 'mouse' ? {x: e.clientX, y: e.clientY} : null; }); // where the mouse is on the board, if it is
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => {
   e.preventDefault(); const u = e.deltaMode ? 16 : 1;
@@ -504,6 +505,7 @@ canvas.addEventListener('focusin', e => { // tabbing to something off screen bri
 const typing = e => e.target.matches?.('input,textarea') || $('dlg').open;
 addEventListener('keydown', e => {
   if (pageOpen()) { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) openPage(''); return; }
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && /^[<>,.]$/.test(e.key) && (focus?.place || !focus && !typing(e))) { e.preventDefault(); return textSize(/[<,]/.test(e.key) ? -1 : 1, e.repeat); }
   if (typing(e)) return;
   const k = e.key.toLowerCase(), cmd = e.metaKey || e.ctrlKey, it = e.target.closest?.('.item');
   if (e.key === 'Escape' && !$('nav').classList.contains('open')) { if (near()) unzoom(); else if (focus) closeFocus(); else if (opened()) { const id = opened(); drawer(''); $(id).focus(); } else if (act) stopAct(true); else if (zen) zenMode(false); else if (!sel.size && tool === 'select' && org.clear()) return; else { sel.clear(); setTool('select'); render(); } return; }
@@ -526,7 +528,8 @@ addEventListener('keydown', e => {
   else if (/^arrow/.test(k) && (sel.size || it)) {
     e.preventDefault(); if (!sel.size) sel.add(it.dataset.id); if (e.repeat) edit = snap(); else remember(); const d = e.shiftKey ? 10 : 1;
     for (const i of board.items) if (sel.has(i.id)) { i.x += k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0; i.y += k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; } changed();
-  } else if (e.repeat && 'vlaoc'.includes(k)) return;
+  } else if (e.repeat && 'vlaocn'.includes(k)) return;
+  else if (k === 'n') { e.preventDefault(); if (!act) newNote(mouse && toWorld(mouse.x, mouse.y)); }
   else if (k === 'v' || k === 'l' || k === 'a') {
     e.preventDefault(); bounce($({v: 'select', l: 'lasso', a: 'add'}[k])); if (k === 'a') addMenu(true); else setTool(k === 'v' ? 'select' : 'lasso');
   }
@@ -592,7 +595,9 @@ $('linkForm').onsubmit = async e => {
   if (done && opened() === 'add') { addMenu(false); $('add').focus(); }
 };
 $('linkUrl').onkeydown = e => { if (e.key === 'Escape') { addMenu(false); $('add').focus(); } };
-$('addNote').onclick = () => { addMenu(false); const [n] = add([noteItem('')]); openFocus(n); focus.fresh = past.length; };
+/** A new note, ready to type in. The key puts it near the mouse, so it lands by what it's about. */
+function newNote(at) { addMenu(false); const [n] = add([noteItem('')], at); openFocus(n); focus.fresh = past.length; }
+$('addNote').onclick = () => newNote();
 $('addColor').onclick = () => { addMenu(false); const a = add([swatch({id: uid(), type: 'color', w: 160, h: 160}, '#2340e8')]); reveal(a); openFocus(a[0]); recolor(true); };
 $('remove').onclick = remove;
 
@@ -953,7 +958,7 @@ function putDown(how) {
   if (!it.text.trim() && board.items.includes(it)) {
     if (fresh === past.length && !edited) board.configs = past.pop().configs; else remember(before); // a new note left empty was never there
     board.items = board.items.filter(i => i !== it); changed();
-  } else if (edited) { remember(before); changed(); hug(it); } else render();
+  } else if (edited) { if (fresh !== past.length) remember(before); changed(); hug(it); } else render(); // a new note and its first words are one undo step
   if (how !== true && from && went && ['x', 'y', 'z'].every(k => Math.abs(view[k] - went[k]) < .01)) glideTo(from);
   if (!how) els.get(it.id)?.focus({preventScroll: true}); if (document.activeElement === document.body) canvas.focus({preventScroll: true});
 }
@@ -1050,6 +1055,13 @@ function organizeBox() {
   focus.tray.append(form, focus.fits, focus.full);
   if (focus.place) { focus.tray.prepend(focus.chips); ask.append(tools, focus.tray); } else ask.append(focus.chips, tools, focus.tray, foot); return ask;
 }
+/** Makes the text of the note being written, or of every selected note, one size smaller or larger. Holding the key down is one undo step. */
+function textSize(by, more) {
+  const next = i => SIZES[SIZES.indexOf(pxOf(i)) + by], set = i => { const to = next(i); if (to === 16) delete i.px; else i.px = to; };
+  if (focus?.place) { if (!next(focus.it)) return; set(focus.it); focus.edited = true; paintNote(); return perch(); }
+  const notes = board.items.filter(i => sel.has(i.id) && i.type === 'note' && next(i)); if (!notes.length) return;
+  if (more) edit = snap(); else remember(); notes.forEach(set); changed(); notes.forEach(hug);
+}
 /** What Style opens for a note: its background, text color and text size, and how new notes look. */
 function paintBox() {
   const box = focus.palette = el('div', 'paints'), row = el('div', 'chips'), row2 = el('div', 'chips'), p = focus.paints = {};
@@ -1057,7 +1069,7 @@ function paintBox() {
     const b = p[part] = btn('', null, () => { const other = focus.part !== part || !focus.picker; recolor(false); if (other) recolor(true, false, part); else home(); });
     b.append(el('i', 'dab', part === 'ink' ? 'Aa' : ''), name); b.setAttribute('aria-expanded', false); row.append(b);
   }
-  const size = (text, name, by) => { const b = btn('size', text, () => { const {it} = focus, to = SIZES[SIZES.indexOf(pxOf(it)) + by]; if (!to) return; if (to === 16) delete it.px; else it.px = to; focus.edited = true; paintNote(); }); b.setAttribute('aria-label', name); b.title = name; return b; };
+  const size = (text, name, by) => { const b = btn('size', text, () => textSize(by)); b.setAttribute('aria-label', name); b.title = `${name} (${/Mac|iP/.test(navigator.platform) ? '⌘⇧' : 'Ctrl+Shift+'}${by < 0 ? '<' : '>'})`; return b; };
   p.less = size('−', 'Smaller text', -1); p.px = el('output', 'px'); p.more = size('+', 'Larger text', 1); const set = el('span', 'sizes'); set.append(p.less, p.px, p.more); row.append(set);
   p.keep = btn('', '', () => {
     const {it} = focus, was = noteLook.now; noteLook.now = it; paintNote(); toast('New notes will look like this.', {label: 'Undo', run() { noteLook.now = was; if (focus?.paints) paintNote(); }});
