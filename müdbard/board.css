@@ -106,8 +106,13 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .lead{display:flex;gap:4px;flex:none}.panel .lead input{flex:1;width:0}
 .panel #grip{flex:none;width:32px;padding:0;display:grid;place-items:center;color:var(--soft);cursor:grab;touch-action:none}
 #grip svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.200;stroke-linecap:round}
-.panel.held,.panel.held *{cursor:grabbing!important;user-select:none}
-.lists{min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;align-content:start}
+.panel.held,.panel.held *{cursor:var(--held)!important;user-select:none}
+/* The edges and corners that resize it, half outside so they stay off the buttons */
+.panel .rim{position:absolute;touch-action:none;z-index:1}
+.rim:is([data-at=n],[data-at=s]){left:6px;right:6px;height:10px}.rim:is([data-at=w],[data-at=e]){top:6px;bottom:6px;width:10px}.rim:is([data-at=nw],[data-at=ne],[data-at=sw],[data-at=se]){width:16px;height:16px;z-index:2}
+.rim[data-at^=n]{top:-4px}.rim[data-at^=s]{bottom:-4px}.rim[data-at$=w]{left:-4px}.rim[data-at$=e]{right:-4px}
+.panel:not(.free) .rim[data-at^=n],.panel:not(.free,.right) .rim[data-at$=w],.panel.right .rim[data-at$=e]{display:none}
+.lists{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:10px;align-content:start}
 .lists:empty{display:none}
 /* Each header stays beside its list, level with the first row */
 .lists section{display:grid;grid-template-columns:62px minmax(0,1fr)}
@@ -165,7 +170,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .changed form [type=submit]{background:var(--ink);color:var(--on)}.changed form [type=submit]:hover{background:var(--lit)}
 main:has(.changed:not([hidden]))~.toast.up{top:114px}
 .glide .item,.glide .ground{transition:transform var(--move),width var(--move),height var(--move),opacity 200ms}
-@media(min-width:720px) and (max-width:1020px){.panel:not([hidden],.moved)~.changed{left:auto;right:10px;translate:0;max-width:calc(100vw - 330px)}.panel.right:not([hidden])~.changed{left:10px;translate:0;max-width:calc(100vw - 330px)}}
+.panel.crowds:not([hidden])~.changed{left:auto;right:10px;translate:0;max-width:max(300px,calc(100vw - var(--wide) - 30px))}
+.panel.crowds.right:not([hidden])~.changed{left:10px;right:auto}
 
 /* Focus view */
 .focus{position:fixed;inset:0;z-index:5;cursor:var(--arrow);overflow:hidden}
@@ -261,5 +267,5 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .addr{display:flex;gap:10px;align-items:center;padding:10px;background:var(--field);border-radius:3px}
 .addr code{flex:1;font:400 12px/1.4 var(--grot);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 
-@media(max-width:719px){.panel #grip{display:none}.panel,.lists h2{cursor:auto}#dlg{padding:20px}#dlg .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}.changed p{padding-right:4px}.changed b{display:none}.changed span::first-letter{text-transform:uppercase}.changed span{display:block}.changed button{padding:0 8px}}
+@media(max-width:719px){.panel :is(#grip,.rim){display:none}.panel,.lists h2{cursor:auto}#dlg{padding:20px}#dlg .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}.changed p{padding-right:4px}.changed b{display:none}.changed span::first-letter{text-transform:uppercase}.changed span{display:block}.changed button{padding:0 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

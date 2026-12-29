@@ -199,13 +199,18 @@ export function organizer(page) {
   /* ---------- Where the panel sits ---------- */
   // It opens in the left corner, its top level with the navbar's, and the right corner mirrors that. On a phone it's a sheet that stays put.
   // `put` is where someone left it, kept in this browser: null for the left corner, 'right', or {x, y}, with x counted from the right edge when `far`.
-  const EDGE = 10, W = 300, LEAST = 200, grip = $('grip'), roomy = () => innerWidth >= 720, end = () => innerWidth - W - EDGE;
-  let put = null; try { const p = JSON.parse(localStorage.getItem('mudbard-panel')); if (p === 'right') put = p; else if (Number.isFinite(p?.x) && Number.isFinite(p.y)) put = {x: p.x, y: p.y, far: !!p.far}; } catch {}
+  // `size` is what someone made it: {w, h}, with h null for as tall as its lists need. FULL is as tall as fits.
+  const EDGE = 10, W = 300, MINW = 240, MAXW = 600, LEAST = 200, FULL = 9999, grip = $('grip'), roomy = () => innerWidth >= 720;
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch {} };
+  let put = read('mudbard-panel'), size = read('mudbard-panel-size');
+  if (put !== 'right') put = Number.isFinite(put?.x) && Number.isFinite(put.y) ? {x: put.x, y: put.y, far: !!put.far} : null;
+  size = {w: Number.isFinite(size?.w) ? size.w : W, h: Number.isFinite(size?.h) ? size.h : null};
+  const wide = () => Math.max(MINW, Math.min(size.w, MAXW, innerWidth - 2 * EDGE));
   /** The nearest place to `p` that is on screen and clear of the navbar and the toolbar, and how tall the panel can be there. */
   function fitAt(p) {
-    const free = p && p !== 'right', nav = document.querySelector('.nav').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), x = !p ? EDGE : !free ? end() : Math.max(EDGE, Math.min(end(), p.far ? innerWidth - W - p.x : p.x));
-    const under = r => x < r.right + EDGE && x + W > r.left - EDGE, low = (under(dock) ? dock.top : innerHeight) - EDGE, high = under(nav) ? nav.bottom + EDGE : free ? EDGE : nav.top + 1; // the navbar's tiles start 1px down
-    const y = Math.max(high, Math.min(low - LEAST, free ? p.y : high)); return {x, y, h: low - y};
+    const free = p && p !== 'right', w = wide(), end = innerWidth - w - EDGE, nav = document.querySelector('.nav').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), x = !p ? EDGE : !free ? end : Math.max(EDGE, Math.min(end, p.far ? innerWidth - w - p.x : p.x));
+    const under = r => x < r.right + EDGE && x + w > r.left - EDGE, low = (under(dock) ? dock.top : innerHeight) - EDGE, high = under(nav) ? nav.bottom + EDGE : free ? EDGE : nav.top + 1; // the navbar's tiles start 1px down
+    const y = Math.max(high, Math.min(low - LEAST, free ? p.y : high)); return {x, y, w, h: low - y};
   }
   /** Snaps a dragged spot to a corner: near one, or touching that side of the window at any height. */
   function snapped(p) {
@@ -213,24 +218,56 @@ export function organizer(page) {
     return p;
   }
   function place() {
-    const side = put === 'right'; panel.classList.toggle('moved', !!put && roomy()); panel.classList.toggle('right', side && roomy()); if (!roomy()) { panel.style.cssText = ''; return; }
-    const {x, y, h} = fitAt(put); panel.style.left = side ? 'auto' : `${x}px`; panel.style.right = side ? `${EDGE}px` : ''; panel.style.top = `${y}px`; panel.style.maxHeight = `${Math.max(120, h)}px`;
+    const on = roomy(), side = put === 'right', {x, y, w, h} = fitAt(put), most = Math.max(120, h), docked = !put || side;
+    for (const [c, is] of [['free', !docked], ['right', side], ['crowds', docked && innerWidth / 2 < w + 210]]) panel.classList.toggle(c, on && is); // crowds: no room beside it for the bar about a changed configuration
+    panel.parentElement.style.setProperty('--wide', `${w}px`);
+    panel.style.cssText = on ? `${side ? `left:auto;right:${EDGE}px` : `left:${x}px`};top:${y}px;width:${w}px;max-height:${most}px;${size.h ? `height:${Math.max(LEAST, size.h)}px` : ''}` : '';
   }
   function putAt(p) {
-    if (p && p !== 'right') { const {x, y} = fitAt(p), far = x + W / 2 > innerWidth / 2; p = {x: far ? innerWidth - W - x : x, y, far}; }
-    put = p; place(); try { p ? localStorage.setItem('mudbard-panel', JSON.stringify(p)) : localStorage.removeItem('mudbard-panel'); } catch {}
+    if (p && p !== 'right') { const {x, y, w} = fitAt(p), far = x + w / 2 > innerWidth / 2; p = {x: far ? innerWidth - w - x : x, y, far}; }
+    put = p; place(); write('mudbard-panel', p);
   }
+  function sizeTo(w, h) { size = {w, h}; place(); write('mudbard-panel-size', w === W && !h ? null : size); }
+  /** Follows a pointer from where it went down until it's let go. go(dx, dy, event) runs as it moves, and done(cancelled) at the end if it did. */
+  function follow(e, go, done) {
+    let moved = false; const mine = f => m => { if (m.pointerId === e.pointerId) f(m); };
+    const move = mine(m => { const dx = m.clientX - e.clientX, dy = m.clientY - e.clientY; if (!moved && Math.hypot(dx, dy) < 4) return; if (!moved) { moved = true; panel.setPointerCapture(e.pointerId); } go(dx, dy, m); });
+    const drop = mine(m => { for (const [k, f] of ears) removeEventListener(k, f); panel.classList.remove('held'); panel.style.removeProperty('--held'); if (moved) done(m.type === 'pointercancel'); });
+    const ears = [['pointermove', move], ['pointerup', drop], ['pointercancel', drop]]; for (const [k, f] of ears) addEventListener(k, f); // on the window, since the pointer can leave the panel before it starts to follow
+  }
+  const held = (e, cursor) => { panel.style.setProperty('--held', cursor); panel.classList.add('held'); };
   panel.addEventListener('pointerdown', e => {
     const by = grip.contains(e.target); if (e.button || !roomy() || !(by || e.pointerType === 'mouse' && (e.target === panel || e.target.matches('h2')))) return;
-    const r = panel.getBoundingClientRect(), from = {x: e.clientX, y: e.clientY}, was = put; let moved = false; if (!by) e.preventDefault();
-    const go = m => { if (m.pointerId !== e.pointerId) return; const dx = m.clientX - from.x, dy = m.clientY - from.y; if (!moved && Math.hypot(dx, dy) < 4) return; if (!moved) { moved = true; panel.setPointerCapture(e.pointerId); panel.classList.add('held'); } const p = {x: r.left + dx, y: r.top + dy}; put = m.metaKey || m.ctrlKey ? p : snapped(p); place(); };
-    const drop = m => { if (m.pointerId !== e.pointerId) return; for (const [k, f] of ears) removeEventListener(k, f); panel.classList.remove('held'); if (!moved) return; if (m.type === 'pointercancel') { put = was; place(); } else putAt(put); };
-    const ears = [['pointermove', go], ['pointerup', drop], ['pointercancel', drop]]; for (const [k, f] of ears) addEventListener(k, f); // the pointer can leave the panel before it starts to follow
+    const r = panel.getBoundingClientRect(), was = put; if (!by) e.preventDefault();
+    follow(e, (dx, dy, m) => { const p = {x: r.left + dx, y: r.top + dy}; put = m.metaKey || m.ctrlKey ? p : snapped(p); place(); held(m, 'grabbing'); }, off => { if (off) { put = was; place(); } else putAt(put); });
   });
-  grip.ondblclick = () => putAt(null);
+  /* Every edge and corner resizes it. In a corner of the window, only the sides facing the board do, so it stays there. */
+  for (const at of ['n', 's', 'w', 'e', 'nw', 'ne', 'sw', 'se']) {
+    const rim = el('div', 'rim'), has = c => at.includes(c), cursor = `${{ne: 'nesw', sw: 'nesw', nw: 'nwse', se: 'nwse', n: 'ns', s: 'ns'}[at] || 'ew'}-resize`; rim.dataset.at = at; rim.style.cursor = cursor;
+    rim.onpointerdown = e => {
+      if (e.button) return; e.preventDefault(); const r = panel.getBoundingClientRect(), was = [put, size], free = put && put !== 'right', keep = (v, a, b) => Math.max(a, Math.min(v, Math.max(a, b)));
+      follow(e, (dx, dy) => {
+        let {w, h} = size, y = r.top; [put] = was;
+        if (has('e')) w = keep(r.width + dx, MINW, Math.min(MAXW, innerWidth - EDGE - r.left)); else if (has('w')) w = keep(r.width - dx, MINW, Math.min(MAXW, r.right - EDGE)); else w = r.width;
+        if (has('n')) y = Math.min(r.top + dy, r.bottom - LEAST);
+        size = {w, h}; if (free) put = {x: has('w') ? r.right - w : r.left, y};
+        if (has('n')) { y = fitAt(put).y; size.h = Math.max(LEAST, r.bottom - y); put = {...put, y}; }
+        else if (has('s')) { const most = fitAt(put).h; size.h = r.height + dy >= most ? FULL : Math.max(LEAST, r.height + dy); }
+        place(); held(e, cursor);
+      }, off => { if (off) { [put, size] = was; place(); } else { sizeTo(size.w, size.h); if (free) putAt(put); } });
+    };
+    rim.ondblclick = () => { // back to its first width or height, while the opposite side stays put
+      const r = panel.getBoundingClientRect(), w = has('w') || has('e') ? W : size.w, free = put && put !== 'right';
+      if (free) put = {x: has('w') ? r.right - w : r.left, y: r.top}; sizeTo(w, has('n') || has('s') ? null : size.h); if (free) putAt(put);
+    };
+    panel.append(rim);
+  }
+  grip.ondblclick = () => { sizeTo(W, null); putAt(null); };
   grip.onkeydown = e => {
     const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key], s = e.shiftKey ? 50 : 10; if (!d && e.key !== 'Home' && e.key !== 'End') return;
-    e.preventDefault(); e.stopPropagation(); if (!d) return putAt(e.key === 'End' ? 'right' : null); const r = panel.getBoundingClientRect(); putAt({x: r.left + d[0] * s, y: r.top + d[1] * s});
+    e.preventDefault(); e.stopPropagation(); if (!d) return putAt(e.key === 'End' ? 'right' : null); const r = panel.getBoundingClientRect();
+    if (e.altKey) return sizeTo(Math.max(MINW, Math.min(MAXW, wide() + d[0] * s)), d[1] ? Math.max(LEAST, r.height + d[1] * s) : size.h);
+    putAt({x: r.left + d[0] * s, y: r.top + d[1] * s});
   };
   addEventListener('resize', place); place();
 
@@ -292,7 +329,7 @@ export function organizer(page) {
     /** How much of the screen the panel takes up on the left and on the right. Out in the middle it counts for neither. */
     get inset() {
       if (!open() || !roomy()) return {l: 0, r: 0};
-      const {left, right} = panel.getBoundingClientRect(), l = right + EDGE, r = innerWidth - left + EDGE, most = Math.max(W + 2 * EDGE, innerWidth * .4);
+      const {left, right} = panel.getBoundingClientRect(), l = right + EDGE, r = innerWidth - left + EDGE, most = Math.min(Math.max(wide() + 2 * EDGE, innerWidth * .4), innerWidth - 240);
       return l <= r ? {l: l <= most ? l : 0, r: 0} : {l: 0, r: r <= most ? r : 0};
     },
     reset() { on = blank(); edit = null; ask = ''; drawn = ''; },
