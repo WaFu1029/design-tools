@@ -197,33 +197,40 @@ export function organizer(page) {
   $('clearFound').onclick = () => { clear(); find.focus(); };
 
   /* ---------- Where the panel sits ---------- */
-  // It opens in the left corner, its top level with the navbar's. `put` is where someone dragged it, kept in this browser. On a phone it's a sheet that stays put.
-  const EDGE = 10, W = 300, LEAST = 200, grip = $('grip'), roomy = () => innerWidth >= 720;
-  let put = null; try { const p = JSON.parse(localStorage.getItem('mudbard-panel')); if (Number.isFinite(p?.x) && Number.isFinite(p.y)) put = {x: p.x, y: p.y}; } catch {}
+  // It opens in the left corner, its top level with the navbar's, and the right corner mirrors that. On a phone it's a sheet that stays put.
+  // `put` is where someone left it, kept in this browser: null for the left corner, 'right', or {x, y}, with x counted from the right edge when `far`.
+  const EDGE = 10, W = 300, LEAST = 200, grip = $('grip'), roomy = () => innerWidth >= 720, end = () => innerWidth - W - EDGE;
+  let put = null; try { const p = JSON.parse(localStorage.getItem('mudbard-panel')); if (p === 'right') put = p; else if (Number.isFinite(p?.x) && Number.isFinite(p.y)) put = {x: p.x, y: p.y, far: !!p.far}; } catch {}
   /** The nearest place to `p` that is on screen and clear of the navbar and the toolbar, and how tall the panel can be there. */
   function fitAt(p) {
-    const nav = document.querySelector('.nav').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), x = Math.max(EDGE, Math.min(innerWidth - W - EDGE, p ? p.x : EDGE));
-    const under = r => x < r.right + EDGE && x + W > r.left - EDGE, low = (under(dock) ? dock.top : innerHeight) - EDGE, high = under(nav) ? nav.bottom + EDGE : p ? EDGE : nav.top + 1; // the navbar's tiles start 1px down
-    const y = Math.max(high, Math.min(low - LEAST, p ? p.y : high)); return {x, y, h: low - y};
+    const free = p && p !== 'right', nav = document.querySelector('.nav').getBoundingClientRect(), dock = $('dock').getBoundingClientRect(), x = !p ? EDGE : !free ? end() : Math.max(EDGE, Math.min(end(), p.far ? innerWidth - W - p.x : p.x));
+    const under = r => x < r.right + EDGE && x + W > r.left - EDGE, low = (under(dock) ? dock.top : innerHeight) - EDGE, high = under(nav) ? nav.bottom + EDGE : free ? EDGE : nav.top + 1; // the navbar's tiles start 1px down
+    const y = Math.max(high, Math.min(low - LEAST, free ? p.y : high)); return {x, y, h: low - y};
+  }
+  /** Snaps a dragged spot to a corner: near one, or touching that side of the window at any height. */
+  function snapped(p) {
+    for (const side of [null, 'right']) { const c = fitAt(side), out = side ? p.x - c.x : c.x - p.x; if (out >= EDGE || Math.abs(out) < 40 && Math.abs(p.y - c.y) < 100) return side; }
+    return p;
   }
   function place() {
-    panel.classList.toggle('moved', !!put && roomy()); if (!roomy()) { panel.style.cssText = ''; return; }
-    const {x, y, h} = fitAt(put); panel.style.left = `${x}px`; panel.style.top = `${y}px`; panel.style.maxHeight = `${Math.max(120, h)}px`;
+    const side = put === 'right'; panel.classList.toggle('moved', !!put && roomy()); panel.classList.toggle('right', side && roomy()); if (!roomy()) { panel.style.cssText = ''; return; }
+    const {x, y, h} = fitAt(put); panel.style.left = side ? 'auto' : `${x}px`; panel.style.right = side ? `${EDGE}px` : ''; panel.style.top = `${y}px`; panel.style.maxHeight = `${Math.max(120, h)}px`;
   }
-  function putAt(p) { put = p; place(); try { p ? localStorage.setItem('mudbard-panel', JSON.stringify(p)) : localStorage.removeItem('mudbard-panel'); } catch {} }
-  /** Where it was let go. Close to where it opens counts as there. */
-  function settle() { const at = fitAt(put), home = fitAt(null); putAt(Math.hypot(at.x - home.x, at.y - home.y) < 16 ? null : {x: at.x, y: at.y}); }
+  function putAt(p) {
+    if (p && p !== 'right') { const {x, y} = fitAt(p), far = x + W / 2 > innerWidth / 2; p = {x: far ? innerWidth - W - x : x, y, far}; }
+    put = p; place(); try { p ? localStorage.setItem('mudbard-panel', JSON.stringify(p)) : localStorage.removeItem('mudbard-panel'); } catch {}
+  }
   panel.addEventListener('pointerdown', e => {
     const by = grip.contains(e.target); if (e.button || !roomy() || !(by || e.pointerType === 'mouse' && (e.target === panel || e.target.matches('h2')))) return;
     const r = panel.getBoundingClientRect(), from = {x: e.clientX, y: e.clientY}, was = put; let moved = false; if (!by) e.preventDefault();
-    const go = m => { if (m.pointerId !== e.pointerId) return; const dx = m.clientX - from.x, dy = m.clientY - from.y; if (!moved && Math.hypot(dx, dy) < 4) return; if (!moved) { moved = true; panel.setPointerCapture(e.pointerId); panel.classList.add('held'); } put = {x: r.left + dx, y: r.top + dy}; place(); };
-    const end = m => { if (m.pointerId !== e.pointerId) return; for (const [k, f] of ears) removeEventListener(k, f); panel.classList.remove('held'); if (!moved) return; if (m.type === 'pointercancel') { put = was; place(); } else settle(); };
-    const ears = [['pointermove', go], ['pointerup', end], ['pointercancel', end]]; for (const [k, f] of ears) addEventListener(k, f); // the pointer can leave the panel before it starts to follow
+    const go = m => { if (m.pointerId !== e.pointerId) return; const dx = m.clientX - from.x, dy = m.clientY - from.y; if (!moved && Math.hypot(dx, dy) < 4) return; if (!moved) { moved = true; panel.setPointerCapture(e.pointerId); panel.classList.add('held'); } const p = {x: r.left + dx, y: r.top + dy}; put = m.metaKey || m.ctrlKey ? p : snapped(p); place(); };
+    const drop = m => { if (m.pointerId !== e.pointerId) return; for (const [k, f] of ears) removeEventListener(k, f); panel.classList.remove('held'); if (!moved) return; if (m.type === 'pointercancel') { put = was; place(); } else putAt(put); };
+    const ears = [['pointermove', go], ['pointerup', drop], ['pointercancel', drop]]; for (const [k, f] of ears) addEventListener(k, f); // the pointer can leave the panel before it starts to follow
   });
   grip.ondblclick = () => putAt(null);
   grip.onkeydown = e => {
-    const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key], s = e.shiftKey ? 50 : 10; if (!d && e.key !== 'Home') return;
-    e.preventDefault(); e.stopPropagation(); if (!d) return putAt(null); const r = panel.getBoundingClientRect(), {x, y} = fitAt({x: r.left + d[0] * s, y: r.top + d[1] * s}); putAt({x, y});
+    const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key], s = e.shiftKey ? 50 : 10; if (!d && e.key !== 'Home' && e.key !== 'End') return;
+    e.preventDefault(); e.stopPropagation(); if (!d) return putAt(e.key === 'End' ? 'right' : null); const r = panel.getBoundingClientRect(); putAt({x: r.left + d[0] * s, y: r.top + d[1] * s});
   };
   addEventListener('resize', place); place();
 

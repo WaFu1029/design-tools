@@ -165,7 +165,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .changed form [type=submit]{background:var(--ink);color:var(--on)}.changed form [type=submit]:hover{background:var(--lit)}
 main:has(.changed:not([hidden]))~.toast.up{top:114px}
 .glide .item,.glide .ground{transition:transform var(--move),width var(--move),height var(--move),opacity 200ms}
-@media(min-width:720px) and (max-width:1020px){.panel:not([hidden],.moved)~.changed{left:auto;right:10px;translate:0;max-width:calc(100vw - 330px)}}
+@media(min-width:720px) and (max-width:1020px){.panel:not([hidden],.moved)~.changed{left:auto;right:10px;translate:0;max-width:calc(100vw - 330px)}.panel.right:not([hidden])~.changed{left:10px;translate:0;max-width:calc(100vw - 330px)}}
 
 /* Focus view */
 .focus{position:fixed;inset:0;z-index:5;cursor:var(--arrow);overflow:hidden}
