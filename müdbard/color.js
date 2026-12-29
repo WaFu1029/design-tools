@@ -28,6 +28,8 @@ export const lch = hex => {
   return {L, C: Math.hypot(a, b), H: (Math.atan2(b, a) * 180 / Math.PI + 360) % 360};
 };
 export const inkOn = hex => lch(hex).L > .64 ? '#000000' : '#ffffff';
+/** The text color of a note or a swatch: the one someone picked, or else black or white, whichever reads better on it. */
+export const inkOf = i => i.ink || inkOn(i.hex);
 
 /** k-means in OKLab over RGBA pixels, into at most k colors. Starts from the farthest points, so the result is stable. */
 export function pull(px, k = 6) {

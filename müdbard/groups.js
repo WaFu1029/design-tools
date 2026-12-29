@@ -1,9 +1,9 @@
 // Tags and groups, as plain functions over a board's items. The connector (supabase/functions/mcp) reads and writes the
-// same two fields: `tags`, up to MAX on each thing, and `group`, the one group a thing is in. A group's heading is an item
+// same two fields: `tags`, up to KEEP on each thing, and `group`, the one group a thing is in. A group's heading is an item
 // of its own, with `head` set, so a group can also stand empty.
 import {shownTags} from './auto.js';
 
-export const GAP = 10, LABEL = 24, MAX = 20;
+export const GAP = 10, LABEL = 24, MAX = 8, KEEP = 20, LONG = 2000; // MAX: the most tags a thing can be given. KEEP: the most it can hold, so a thing from when the limit was 20, or from an AI app, keeps what it has. LONG: the letters a note on a thing or a group can have
 const HEAD = {type: 'type', head: true, hex: '#141414', font: 'BDO Grotesk', size: 40, h: 52};
 const headWide = name => Math.max(280, Math.ceil(name.length * HEAD.size * .62));
 
@@ -12,6 +12,12 @@ export const tidyGroup = s => s.replace(/\s+/g, ' ').trim().slice(0, 60).trim();
 export const hasTag = (i, tag) => shownTags(i).some(t => low(t) === low(tag));
 export const heading = (id, name) => ({id, ...HEAD, group: name, text: name, w: headWide(name), x: 0, y: 0});
 
+/** Tags about to go on a thing, held to MAX, or to the `had` it already has if that's more. Someone's own come first, and the
+    page's fill what room is left, the most telling first. */
+export function most({tags, auto}, had = 0) {
+  const top = Math.max(MAX, had); if (tags.length <= top) return {tags, auto};
+  const keep = new Set([...tags.filter(t => !auto.includes(t)), ...auto].slice(0, top)); return {tags: tags.filter(t => keep.has(t)), auto: auto.filter(t => keep.has(t))};
+}
 /** Every tag that shows on these items, with how many have it: Map of lowercase name to {name, n}. */
 export function tagsOn(items) {
   const m = new Map();
@@ -56,9 +62,10 @@ export function pack(items, head) {
 }
 const shift = (items, dx, dy) => { for (const i of items) { i.x = Math.round(i.x + dx); i.y = Math.round(i.y + dy); } };
 
-/** Drops headings of groups that `was` had things in and that are empty now. A group made empty on purpose stays. */
+/** Drops headings of groups that `was` had things in and that are empty now. A group made empty on purpose stays, and so
+    does one with a note, so what someone wrote never goes just because the last thing moved out. */
 export function prune(items, was) {
-  const now = groupsOn(items); return items.filter(i => !(i.head && was.get(i.group)?.n && !now.get(i.group).n));
+  const now = groupsOn(items); return items.filter(i => !(i.head && !i.about && was.get(i.group)?.n && !now.get(i.group).n));
 }
 
 /** Puts things in a group, new or not, and returns the board's new list. New groups keep their arrangement when nothing
@@ -88,12 +95,14 @@ export function join(items, ids, name, uid, spot, near) {
 export function leave(items, ids) {
   const was = groupsOn(items); for (const i of items) if (ids.has(i.id) && !i.head) delete i.group; return prune(items, was);
 }
-/** Renames a group. The name of another group merges the two. */
+/** Renames a group. The name of another group merges the two, and their notes. */
 export function renameGroup(items, from, to, uid, spot) {
   if (from === to) return items;
   if (groupsOn(items).has(to)) {
     const ids = new Set(items.filter(i => i.group === from && !i.head).map(i => i.id));
-    return join(items, ids, to, uid, spot).filter(i => !(i.head && i.group === from));
+    const all = groupsOn(items), text = [all.get(to).head, all.get(from)?.head].map(h => h?.about).filter(Boolean).join('\n\n').slice(0, 5000);
+    items = join(items, ids, to, uid, spot).filter(i => !(i.head && i.group === from));
+    const head = items.find(i => i.head && i.group === to); if (head && text) head.about = text; return items;
   }
   for (const i of items) if (i.group === from) { i.group = to; if (i.head) { i.text = to; i.w = Math.max(headWide(to) * i.size / HEAD.size, 4); } }
   return items;

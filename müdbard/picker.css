@@ -31,7 +31,7 @@
 .pop .picker .hue{padding:0;outline-offset:2px}
 .pop .picker .typed input:not(:only-child){padding:0}
 
-/* The swatch opens and closes it, and tags underneath step aside. */
+/* The swatch, or the buttons under a note, open and close it, and tags underneath step aside. */
 .swatch{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;color:inherit;cursor:pointer}
 .swatch:focus-visible{outline-color:currentColor!important;outline-offset:-5px!important}
 .spot.under{opacity:0;visibility:hidden}

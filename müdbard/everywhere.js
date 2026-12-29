@@ -1,7 +1,7 @@
 // Adding a tag to everything it fits. The page can only judge colors, so this says which tags are about color, and whether
 // a thing has enough of one. For any other tag, an AI app someone connected has to look, and `request` is what to ask it.
 import {looks, family, lch, WORDS, HUES} from './color.js';
-import {low} from './groups.js';
+import {low, MAX} from './groups.js';
 
 const SAME = {grey: 'Gray', colourful: 'Colorful', vibrant: 'Bright', vivid: 'Bright', 'b&w': 'Black And White', 'black & white': 'Black And White'};
 /** Colors with a name of their own, as ranges: lightness, strength (OKLCH's C) and hue. */
@@ -35,7 +35,7 @@ export function judge(tag) {
 /** What to ask an AI app for a tag the page can't judge. tag_items replaces a thing's tags, so it has to be told to keep them. */
 export const request = tag => `Use Müdbard to add the tag “${tag}” to everything it fits, on all of my boards.
 
-Look at every picture first: view_board with look on shows up to 12 at a time, so use skip until you have seen them all. Add “${tag}” only where it’s plainly true, and leave out anything you aren’t sure of. Keep every tag a thing already has, because tag_items replaces the whole list, and pass over things that already have 20 tags. Then tell me how many you tagged on each board.`;
+Look at every picture first: view_board with look on shows up to 12 at a time, so use skip until you have seen them all. Add “${tag}” only where it’s plainly true, and leave out anything you aren’t sure of. Keep every tag a thing already has, because tag_items replaces the whole list, and pass over things that already have ${MAX} tags. Then tell me how many you tagged on each board.`;
 
 /** The tags someone asked for that new things get too, as {tag, by}. `by` is the word it is judged by, which stays when the tag is renamed. Kept in this browser. */
 export const asked = {

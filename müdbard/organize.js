@@ -1,6 +1,6 @@
 // The organizer: a panel that lists a board's groups and tags, filters by them and manages them, and the two menus
 // that tag or group whatever is selected.
-import {MAX, low, tidyGroup, hasTag, tagsOn, groupsOn, swapTag, join, leave, renameGroup, ungroup, tidy} from './groups.js';
+import {MAX, LONG, low, tidyGroup, hasTag, tagsOn, groupsOn, swapTag, join, leave, renameGroup, ungroup, tidy} from './groups.js';
 import {judge, asked, request} from './everywhere.js';
 import {looksOf, shownTags, autoGroups, showing} from './auto.js';
 
@@ -19,8 +19,9 @@ const made = {
 };
 
 /**
- * page: {board(), boards(), sel, uid, spot, cleanTags, setTags, changed(), change(run), retag(edit, was), everywhere(tag, by, was, busy), signedIn(), connect(), toast, undo, open(board), look(items, all), center(), close(which)}
+ * page: {board(), boards(), sel, uid, spot, cleanTags, setTags, changed(), change(run), retag(edit, was), everywhere(tag, by, was, busy), signedIn(), connect(), toast, undo, open(board), look(items, all), center(), close(which), write(group, text, first), show(item)}
  * look moves the view when none of the items can be seen, or with `all`, when any of them can't.
+ * write puts a note on a group, with `first` for the first letter since the field was entered, and show opens a thing or a group.
  * change runs an edit of this board as one undo step, and retag does the same for tags on every board.
  */
 export function organizer(page) {
@@ -117,8 +118,8 @@ export function organizer(page) {
   /** Moves the view only when none of what the filter found can be seen. */
   function peek() { const s = shown(); if (s?.size) page.look(items().filter(i => s.has(i.id))); }
 
-  function row(kind, name, note, pressed, run, plain) {
-    const li = el('li'), b = btn('pickable', null, run); b.append(el('span', 'what', name), el('span', 'n', note)); b.dataset.k = `${kind}:${name}`; b.setAttribute('aria-pressed', pressed); li.append(b);
+  function row(kind, name, note, pressed, run, plain, about) {
+    const li = el('li'), b = btn('pickable', null, run), n = el('span', 'n', note); if (about) { const m = el('i', 'has'); m.setAttribute('role', 'img'); m.setAttribute('aria-label', 'Has a note.'); n.prepend(m); b.title = about; } b.append(el('span', 'what', name), n); b.dataset.k = `${kind}:${name}`; b.setAttribute('aria-pressed', pressed); li.append(b);
     if (!plain) { const more = btn('more', '…', () => { edit = {kind, name, value: name}; draw(true); const f = list.querySelector('.edit input'); f.focus(); f.select(); }); more.dataset.k = `more:${kind}:${name}`; more.setAttribute('aria-label', `Manage ${name}`); more.title = 'Rename, merge or delete'; li.append(more); }
     return li;
   }
@@ -133,7 +134,8 @@ export function organizer(page) {
     };
     f.oninput = look; f.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); stop(); } };
     form.onsubmit = e => { e.preventDefault(); const v = f.value; edit = null; kind === 'tag' ? renameTag(name, v) : saveGroup(name, v); draw(true); };
-    save.type = 'submit'; form.append(f, save); look();
+    save.type = 'submit'; form.append(f, save); look(); li.append(form, near);
+    if (kind === 'group') li.append(noteOn(name, stop));
     if (kind === 'group') tools.append(
       btn('', 'Line up', () => { page.change(b => { b.items = tidy(b.items, name); }); page.toast(`“${name}” lined up.`, undoable); }),
       btn('', 'Ungroup', () => { edit = null; if (on.group === name) on.group = null; page.change(b => { b.items = ungroup(b.items, name); }); page.toast(`“${name}” ungrouped. Its things are still on the board.`, undoable); }));
@@ -142,8 +144,21 @@ export function organizer(page) {
       if (asked.of(name)) { const b = btn('', 'Stop adding', () => { asked.drop(name); edit = null; draw(true); page.toast(`New things won’t get “${name}” by themselves.`); }); b.title = `New things that fit get “${name}” by themselves`; tools.append(b); }
     }
     if (kind === 'tag') tools.append(btn('', 'Delete tag', () => { edit = null; deleteTag(name); }));
-    tools.append(btn('', 'Cancel', stop));
-    li.append(form, near, tools); return li;
+    tools.append(btn('', kind === 'group' ? 'Close' : 'Cancel', stop));
+    li.append(tools); return li;
+  }
+  /** The note on a group. It's saved as it's typed, and each visit to the field is one undo step. */
+  const aboutOf = name => items().find(i => i.head && i.group === name)?.about || '';
+  function noteOn(name, stop) {
+    const t = el('textarea'); let first = true; t.value = aboutOf(name); t.rows = 3; t.maxLength = LONG; t.placeholder = 'Add a note...'; t.setAttribute('aria-label', `Note on ${name}`); t.dataset.k = 'about';
+    t.onfocus = () => { first = true; }; t.oninput = () => { page.write(name, t.value, first); first = false; };
+    t.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); stop(); } }; return t;
+  }
+  /** Notes with the words typed in the search field: the ones on things and groups, and the ones that stand on the board by themselves. */
+  function notesWith(q) { return q ? items().map(i => ({i, text: i.about || (i.type === 'note' ? i.text : '')})).filter(({text}) => low(text).includes(q)).slice(0, 20) : []; }
+  function noteRow({i, text}, q) {
+    const flat = text.replace(/\s+/g, ' '), at = Math.max(0, low(flat).indexOf(q)), cut = at > 14 ? flat.lastIndexOf(' ', at - 8) + 1 : 0;
+    const r = row('note', (cut ? '…' : '') + flat.slice(cut, cut + 120), '', false, () => page.show(i), true), b = r.firstChild; b.dataset.k = `note:${i.id}`; b.removeAttribute('aria-pressed'); b.title = text; return r;
   }
   function draw(force) {
     if (!open()) return;
@@ -152,11 +167,14 @@ export function organizer(page) {
     for (const t of [...on.tags]) if (!tags.some(x => x.n && low(x.name) === t)) on.tags.delete(t);
     if (on.group && !groups.some(g => g.name === on.group)) on.group = null;
     if (edit && !(edit.kind === 'tag' ? tags : groups).some(x => x.name === edit.name)) edit = null;
-    const all = items().filter(i => !i.head), bare = all.filter(i => !shownTags(i).length).length, loose = all.filter(i => !i.group).length, hits = count(), q = low(find.value.trim());
+    const all = items().filter(i => !i.head), bare = all.filter(i => !shownTags(i).length).length, loose = all.filter(i => !i.group).length, hits = count(), q = low(find.value.trim()), notes = notesWith(q);
     if (on.none && !bare) on.none = false; if (on.group === '' && !loose) on.group = null;
-    const key = JSON.stringify([tags.map(t => [t.name, t.n, t.on?.id]), groups.map(g => [g.name, g.n]), autos.map(g => [g.name, g.ids.size]), on.auto, bare, loose, all.length, hits, [...on.tags], on.none, on.group, on.any, edit?.kind, edit?.name, q, page.sel.size, ask, ask && page.signedIn()]);
-    if (key === drawn && !force) return; drawn = key;
-    const at = list.contains(document.activeElement) ? document.activeElement.dataset.k : null, caret = at === 'edit' ? document.activeElement.selectionStart : 0, top = list.scrollTop, parts = [];
+    const key = JSON.stringify([tags.map(t => [t.name, t.n, t.on?.id]), groups.map(g => [g.name, g.n, edit?.kind === 'group' && edit.name === g.name ? '' : g.head?.about]), notes.map(x => [x.i.id, x.text, x.i.group]), autos.map(g => [g.name, g.ids.size]), on.auto, bare, loose, all.length, hits, [...on.tags], on.none, on.group, on.any, edit?.kind, edit?.name, q, page.sel.size, ask, ask && page.signedIn()]);
+    if (key === drawn && !force) { // typing a note doesn't draw the list again, but an undo or another device can change one that's open
+      const t = list.querySelector('.edit textarea'); if (t && t !== document.activeElement) t.value = aboutOf(edit.name); return;
+    }
+    drawn = key; const write = ['edit', 'about'];
+    const at = list.contains(document.activeElement) ? document.activeElement.dataset.k : null, caret = write.includes(at) ? document.activeElement.selectionStart : 0, top = list.scrollTop, parts = [];
     const match = x => !q || low(x.name).includes(q), section = (title, rows) => { const s = el('section'), u = el('ul'); u.append(...rows); s.append(el('h2', '', title), u); parts.push(s); };
     if (ask) parts.push(asking());
     if (q) {
@@ -168,7 +186,7 @@ export function organizer(page) {
       if (g && !groups.some(x => low(x.name) === low(g))) mk(n ? `Group ${things(n)} as “${g}”` : `New group “${g}”`, () => newGroup(g));
       if (make.length) { const u = el('ul'); u.append(...make); parts.push(u); }
     }
-    const gs = groups.filter(match).map(g => edit?.kind === 'group' && edit.name === g.name ? editor('group', g.name, groups.map(x => x.name).filter(x => x !== g.name)) : row('group', g.name, g.n, on.group === g.name, () => pickGroup(g.name)));
+    const gs = groups.filter(match).map(g => edit?.kind === 'group' && edit.name === g.name ? editor('group', g.name, groups.map(x => x.name).filter(x => x !== g.name)) : row('group', g.name, g.n, on.group === g.name, () => pickGroup(g.name), false, g.head?.about));
     if (loose && groups.length && !q) gs.push(row('loose', 'Not in a group', loose, on.group === '', () => pickGroup(''), true));
     if (gs.length) section('Groups', gs); else if (!q) { section('Groups', []); parts.at(-1).append(el('p', '', 'Select a few things, then choose Group.')); }
     const as = autos.filter(match).map(g => row('auto', g.name, g.ids.size, on.auto === g.name, () => pickAuto(g.name), true));
@@ -176,8 +194,9 @@ export function organizer(page) {
     const ts = tags.filter(match).map(t => edit?.kind === 'tag' && edit.name === t.name ? editor('tag', t.name, tags.map(x => x.name).filter(x => x !== t.name)) : row('tag', t.name, t.n || (t.on ? `on ${t.on.name}` : 'unused'), on.tags.has(low(t.name)), () => pickTag(t)));
     if (bare && !q) ts.push(row('bare', 'No tags', bare, on.none, () => { on.none = !on.none; on.tags.clear(); again(); peek(); }, true));
     if (ts.length) section('Tags', ts);
+    if (notes.length) section('Notes', notes.map(n => noteRow(n, q)));
     list.replaceChildren(...parts); list.scrollTop = top;
-    if (at) { const b = [...list.querySelectorAll('[data-k]')].find(b => b.dataset.k === at); b?.focus({preventScroll: true}); if (at === 'edit') b?.setSelectionRange(caret, caret); }
+    if (at) { const b = [...list.querySelectorAll('[data-k]')].find(b => b.dataset.k === at); b?.focus({preventScroll: true}); if (write.includes(at)) b?.setSelectionRange(caret, caret); }
     $('found').hidden = !active(); $('foundN').textContent = `${hits} of ${things(all.length)}`;
     $('groupFound').hidden = !on.tags.size && on.auto === null; $('groupFound').disabled = !hits;
     $('match').hidden = on.tags.size < 2; for (const b of $('match').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.value === 'any') === on.any);

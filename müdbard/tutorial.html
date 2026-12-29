@@ -22,7 +22,7 @@
     <a class="back" href="./">Back to the board</a>
     <button id="contents" type="button" aria-expanded="false" aria-controls="toc">Contents</button>
   </div>
-  <nav id="toc" aria-label="Tutorial"><h2>Start</h2><ul><li><a href="#quickstart">Quickstart</a></li><li><a href="#toolbar">The toolbar</a></li><li><a href="#move">Move around</a></li></ul><h2>Collect</h2><ul><li><a href="#add">Add things</a></li><li><a href="#colors">Pick colors</a></li><li><a href="#snap">Line things up</a></li></ul><h2>Organize</h2><ul><li><a href="#select">Select several</a></li><li><a href="#tags">Tags</a></li><li><a href="#groups">Groups</a></li><li><a href="#filter">Filter</a></li><li><a href="#open">Look closer</a></li><li><a href="#configurations">Configurations</a></li></ul><h2>Your boards</h2><ul><li><a href="#boards">Boards</a></li><li><a href="#look">Look</a></li><li><a href="#signin">Save online</a></li></ul><h2>AI</h2><ul><li><a href="#connect">Connect your AI app</a></li><li><a href="#ask">Ask your AI</a></li></ul><h2>Look it up</h2><ul><li><a href="#keys">Keyboard shortcuts</a></li><li><a href="#limits">Limits</a></li><li><a href="#fixes">When something goes wrong</a></li></ul></nav>
+  <nav id="toc" aria-label="Tutorial"><h2>Start</h2><ul><li><a href="#quickstart">Quickstart</a></li><li><a href="#toolbar">The toolbar</a></li><li><a href="#move">Move around</a></li></ul><h2>Collect</h2><ul><li><a href="#add">Add things</a></li><li><a href="#colors">Pick colors</a></li><li><a href="#snap">Line things up</a></li></ul><h2>Organize</h2><ul><li><a href="#select">Select several</a></li><li><a href="#tags">Tags</a></li><li><a href="#groups">Groups</a></li><li><a href="#notes">Notes</a></li><li><a href="#filter">Filter</a></li><li><a href="#open">Look closer</a></li><li><a href="#configurations">Configurations</a></li></ul><h2>Your boards</h2><ul><li><a href="#boards">Boards</a></li><li><a href="#look">Look</a></li><li><a href="#signin">Save online</a></li></ul><h2>AI</h2><ul><li><a href="#connect">Connect your AI app</a></li><li><a href="#ask">Ask your AI</a></li></ul><h2>Look it up</h2><ul><li><a href="#keys">Keyboard shortcuts</a></li><li><a href="#limits">Limits</a></li><li><a href="#fixes">When something goes wrong</a></li></ul></nav>
 </header>
 <main>
 <div class="top-of">
@@ -94,7 +94,7 @@
     <tr><th scope="row">A Pinterest pin link</th><td>The pin itself, shown by Pinterest.</td></tr>
     <tr><th scope="row">A Figma link</th><td>The live frame. The file has to be open to anyone with the link.</td></tr>
     <tr><th scope="row">A color code, like <code>#213de8</code></th><td>A color swatch.</td></tr>
-    <tr><th scope="row">Any other text</th><td>A yellow note.</td></tr>
+    <tr><th scope="row">Any other text</th><td>A note, yellow unless you’ve chosen another look for new ones.</td></tr>
   </tbody></table>
 </div>
 <div class="show">
@@ -171,7 +171,7 @@
   <table class=""><thead><tr><th scope="col">Detail</th><th scope="col">How it works</th></tr></thead><tbody>
     <tr><th scope="row">Add</th><td>Select things, press <kbd>T</kbd>, then type a tag or pick one. It goes on everything selected.</td></tr>
     <tr><th scope="row">Take off</th><td>Pick a tag that’s already on. In the open view, click the × beside it.</td></tr>
-    <tr><th scope="row">How many</th><td>Up to 20 on each thing.</td></tr>
+    <tr><th scope="row">How many</th><td>Up to 8 on each thing. New pictures get their color tags only while there’s room.</td></tr>
     <tr><th scope="row">How long</th><td>Up to 24 letters. Capitals are fixed for you.</td></tr>
     <tr><th scope="row">On some</th><td>Only some of the things you selected have this tag. Pick it to add it to the rest.</td></tr>
   </tbody></table>
@@ -204,8 +204,28 @@
     <figcaption>One board, five groups.</figcaption>
   </figure>
   <figure class="tile shot">
-    <button class="big" type="button" aria-label="Enlarge: The Marks group in the organizer, with Rename, Line up, Ungroup and Cancel"><img class="on-light" src="tutorial/manage-light.webp" width="560" height="380" alt="The Marks group in the organizer, with Rename, Line up, Ungroup and Cancel" loading="lazy"><img class="on-dark" src="tutorial/manage-dark.webp" width="560" height="380" alt="The Marks group in the organizer, with Rename, Line up, Ungroup and Cancel" loading="lazy"></button>
+    <button class="big" type="button" aria-label="Enlarge: The Marks group in the organizer, with its name, a note, Line up, Ungroup and Close"><img class="on-light" src="tutorial/manage-light.webp" width="560" height="380" alt="The Marks group in the organizer, with its name, a note, Line up, Ungroup and Close" loading="lazy"><img class="on-dark" src="tutorial/manage-dark.webp" width="560" height="380" alt="The Marks group in the organizer, with its name, a note, Line up, Ungroup and Close" loading="lazy"></button>
     <figcaption>Click a group’s name, or the … beside it, to change it.</figcaption>
+  </figure>
+</div>
+</section>
+<section id="notes">
+<div class="say">
+  <h2><a href="#notes">Notes</a></h2>
+  <p>Write down why you kept something, or what a group is for. A small sheet of lines marks everything that has a note. Rest the mouse on it to read the note.</p>
+  <table class=""><thead><tr><th scope="col">To</th><th scope="col">Do this</th></tr></thead><tbody>
+    <tr><th scope="row">Note on a thing</th><td>Click it, choose Note under it, then type.</td></tr>
+    <tr><th scope="row">Note on a group</th><td>Click the group’s name, then type under it in the organizer.</td></tr>
+    <tr><th scope="row">Find a note</th><td>Type a word from it in the organizer’s search field.</td></tr>
+    <tr><th scope="row">Remove one</th><td>Clear the text.</td></tr>
+  </tbody></table>
+  <p>Notes save as you type. A group with a note stays when you take the last thing out of it.</p>
+  <p class="tip">For a note that stands on the board by itself, use Add, then Note, and type. Everything around it stays in view. To change one, click it and type right there, then click an empty spot to finish. Drag it by its edge to move it while you write. Style, beside it, changes its background, text color and text size. The note grows to fit its words. Use for new notes makes every new note start out that way.</p>
+</div>
+<div class="show">
+  <figure class="tile shot">
+    <button class="big" type="button" aria-label="Enlarge: A robot arm picture with a mark in its corner, and its note open beside it"><img class="on-light" src="tutorial/notes-light.webp" width="960" height="640" alt="A robot arm picture with a mark in its corner, and its note open beside it" loading="lazy"><img class="on-dark" src="tutorial/notes-dark.webp" width="960" height="640" alt="A robot arm picture with a mark in its corner, and its note open beside it" loading="lazy"></button>
+    <figcaption>The mark in the corner means there’s a note.</figcaption>
   </figure>
 </div>
 </section>
@@ -223,7 +243,7 @@
     <tr><th scope="row">Add to everything it fits</th><td>Type a color, like Pink or Navy, and choose this. Everything that color on all your boards gets the tag, and so do new things later. For other words, like Spiral, it gives you a request to paste into your AI app.</td></tr>
     <tr><th scope="row">Find more</th><td>Under … beside a tag. Does the same for a tag you already have. Stop adding, next to it, leaves new things alone.</td></tr>
     <tr><th scope="row">Auto</th><td>Things in no group, sorted by the tags they share. Click one, then Make a group to keep it. You can hide these in <a href="./#settings">Settings</a>.</td></tr>
-    <tr><th scope="row">Find field</th><td>Type to shorten the list, or to make a new tag or group.</td></tr>
+    <tr><th scope="row">Find field</th><td>Type to shorten the list, to search your notes, or to make a new tag or group.</td></tr>
   </tbody></table>
 </div>
 <div class="show">
@@ -237,14 +257,23 @@
 <section id="open">
 <div class="say">
   <h2><a href="#open">Look closer</a></h2>
-  <p>Click anything to open it. Around it are your own things that have something in common: the same tag, the same group, or similar colors.</p>
+  <p>Click anything to open it, except a note, which you write right on the board. Around it are your own things that have something in common: the same tag, the same group, or similar colors.</p>
   <table class=""><thead><tr><th scope="col">Part</th><th scope="col">What it does</th></tr></thead><tbody>
     <tr><th scope="row">Words around it</th><td>Point at one to fan out what matches. Click a picture to jump to it, even on another board.</td></tr>
     <tr><th scope="row">Number beside a word</th><td>Shows all of them on the board.</td></tr>
-    <tr><th scope="row">Tags below</th><td>Click one to take it off, or type to add another.</td></tr>
-    <tr><th scope="row">Gray suggestions</th><td>Tags that would likely fit. Click one to add it.</td></tr>
-    <tr><th scope="row">Group</th><td>Moves it to another group, or a new one.</td></tr>
+    <tr><th scope="row">Tags below</th><td>Click one to take it off.</td></tr>
+    <tr><th scope="row">Tag <kbd>T</kbd></th><td>Type a tag, or click a gray one that fits.</td></tr>
+    <tr><th scope="row">Note <kbd>N</kbd></th><td>Holds whatever you want to remember about it.</td></tr>
+    <tr><th scope="row">Group <kbd>G</kbd></th><td>Moves it to another group, or a new one.</td></tr>
   </tbody></table>
+  <p>You can zoom in on a picture too.</p>
+  <table class=""><thead><tr><th scope="col">To</th><th scope="col">Mouse or trackpad</th><th scope="col">Phone or tablet</th></tr></thead><tbody>
+    <tr><th scope="row">Enlarge or shrink</th><td>Pinch, hold <kbd>⌘</kbd> and scroll, or press <kbd>+</kbd> and <kbd>−</kbd></td><td>Pinch</td></tr>
+    <tr><th scope="row">Fill the window</th><td>Double-click it</td><td>Double-tap it</td></tr>
+    <tr><th scope="row">Move around in it</th><td>Drag, scroll, or use the arrow keys</td><td>Drag</td></tr>
+    <tr><th scope="row">Go back to its first size</th><td>Double-click it again, or press <kbd>0</kbd></td><td>Double-tap it again</td></tr>
+  </tbody></table>
+  <p>This only changes how you see the picture. Its size on the board stays the same. On a Pinterest pin, start with the buttons at the bottom. A Figma frame has its own zoom.</p>
   <p>Press <kbd>Esc</kbd> or click beside it to go back.</p>
 </div>
 <div class="show">
@@ -265,6 +294,7 @@
     <tr><th scope="row">Save as new</th><td>Keeps both, under two names.</td></tr>
     <tr><th scope="row">×</th><td>Closes the bar and leaves things as they are.</td></tr>
   </tbody></table>
+  <p>To skip the bar, open the list and turn on <b>Auto-update</b> at the bottom. What you move, resize or group then goes straight into the configuration you’re in, and a dot on the button shows it’s on. Undo still takes back any step.</p>
   <p>Positions, sizes and groups are saved. The things and their tags are shared, so a new picture shows up in all of them. A board can have 20.</p>
 </div>
 <div class="show">
@@ -307,7 +337,9 @@
   <h2><a href="#look">Look</a></h2>
   <p class="where"><span class="ic"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 6.5h8M15.5 6.5H17M3 13.5h1.5M9 13.5h8"/><circle cx="13.2" cy="6.5" r="2.2"/><circle cx="6.8" cy="13.5" r="2.2"/></svg></span><b>View</b><span>opens the settings</span></p>
   <p>Choose light, dark or Custom. Custom opens a color picker, and the whole page takes on the color you pick, with text that stays readable on it. Until you choose, Müdbard follows your device. Behind the board you can have dots, a grid, lines or nothing, and the slider sets how close together they are.</p>
-  <p>Full screen, or <kbd>F</kbd>, hides the browser around your board. Theme and background are in <a href="./#settings">Settings</a> too. This tutorial follows the theme you pick.</p>
+  <p>Full screen, or <kbd>F</kbd>, hides the browser around your board.</p>
+  <p>Zen mode, or <kbd>Z</kbd>, hides every bar and button, so only your board is left. You can still move around it and move things. Press <kbd>Z</kbd> or <kbd>Esc</kbd> to bring everything back. On a touch screen, tap an empty spot and press Turn off.</p>
+  <p>Theme and background are in <a href="./#settings">Settings</a> too. This tutorial follows the theme you pick.</p>
 </div>
 <div class="show">
   <figure class="tile shot">
@@ -384,11 +416,12 @@
     <tr><th scope="row"><kbd>O</kbd></th><td>Organize</td></tr>
     <tr><th scope="row"><kbd>C</kbd></th><td>Configurations</td></tr>
     <tr><th scope="row"><kbd>F</kbd></th><td>Full screen</td></tr>
+    <tr><th scope="row"><kbd>Z</kbd></th><td>Zen mode, on and off</td></tr>
     <tr><th scope="row"><kbd>T</kbd></th><td>Tag what’s selected</td></tr>
     <tr><th scope="row"><kbd>G</kbd></th><td>Group what’s selected</td></tr>
     <tr><th scope="row"><kbd>Delete</kbd></th><td>Delete what’s selected</td></tr>
     <tr><th scope="row"><kbd>Enter</kbd></th><td>Open the thing you’ve tabbed to</td></tr>
-    <tr><th scope="row"><kbd>Esc</kbd></th><td>Close, or let go</td></tr>
+    <tr><th scope="row"><kbd>Esc</kbd></th><td>Close, let go, or leave zen mode</td></tr>
     <tr><th scope="row"><kbd>←</kbd> <kbd>↑</kbd> <kbd>→</kbd> <kbd>↓</kbd></th><td>Nudge. Add <kbd>Shift</kbd> for bigger steps</td></tr>
     <tr><th scope="row"><kbd>Space</kbd></th><td>Hold and drag to slide the board</td></tr>
     <tr><th scope="row"><kbd>⌘</kbd> <kbd>Z</kbd></th><td>Undo</td></tr>
@@ -407,12 +440,12 @@
 </div>
 <div class="show">
   <table class="tile"><thead><tr><th scope="col">What</th><th scope="col">How much</th></tr></thead><tbody>
-    <tr><th scope="row">Tags on a thing</th><td>20</td></tr>
+    <tr><th scope="row">Tags on a thing</th><td>8</td></tr>
     <tr><th scope="row">Letters in a tag</th><td>24</td></tr>
     <tr><th scope="row">Groups a thing can be in</th><td>1</td></tr>
     <tr><th scope="row">Letters in a group’s name</th><td>60</td></tr>
     <tr><th scope="row">Configurations on a board</th><td>20</td></tr>
-    <tr><th scope="row">Letters in a note</th><td>5,000</td></tr>
+    <tr><th scope="row">Letters in a note</th><td>2,000 on a thing or a group, 5,000 in one that stands by itself</td></tr>
     <tr><th scope="row">Undo</th><td>100 steps, until you switch boards or close the page</td></tr>
     <tr><th scope="row">Picture size</th><td>Shrunk to 1,600 pixels on the longest side</td></tr>
   </tbody></table>
@@ -428,7 +461,7 @@
     <tr><th scope="row">That site won’t share its picture with this page.</th><td>Sign in and try again, or save the picture and drop the file on the board.</td></tr>
     <tr><th scope="row">Pinterest doesn’t let other sites copy its pictures.</th><td>Right-click the picture on Pinterest, choose Copy image, and paste it.</td></tr>
     <tr><th scope="row">Only Figma can read a plain copy.</th><td>In Figma, right-click the frame, choose Copy as PNG or Copy link to selection, then paste.</td></tr>
-    <tr><th scope="row">A thing can have up to 20 tags.</th><td>Take one off first.</td></tr>
+    <tr><th scope="row">8 tags is the most a thing can have.</th><td>Take one off first.</td></tr>
     <tr><th scope="row">This browser isn’t saving boards.</th><td>You may be in a private window. Open a normal one, or sign in.</td></tr>
     <tr><th scope="row">Your online boards can’t be reached right now.</th><td>Keep going. Your changes are sent once you’re back online.</td></tr>
   </tbody></table>

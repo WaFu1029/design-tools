@@ -5,14 +5,14 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const btn = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
 
 /**
- * page: {list(), current(), changed(), dismissed(), dismiss(), unsaved(), save(name), update(), reset(), use(config), rename(config, name), drop(config), close()}
+ * page: {list(), current(), changed(), dismissed(), dismiss(), keeps(), keep(on), unsaved(), save(name), update(), reset(), use(config), rename(config, name), drop(config), close()}
  * changed is whether the board differs from the current configuration, dismissed is whether the bar was closed on just
- * this arrangement, unsaved is whether switching would lose an
- * arrangement, and save and rename return false when the name can't be used.
+ * this arrangement, keeps is whether edits go straight into the current configuration, unsaved is whether switching would
+ * lose an arrangement, and save and rename return false when the name can't be used.
  */
 export function configurator(page) {
   const bar = $('changed'), form = $('changedForm'), list = $('configList'), field = $('configName');
-  let edit = null, drawn = ''; // edit: {id, kind}, one row at a time turned into a name field ('name') or a question ('leave')
+  let edit = null, drawn = ''; // edit: {id, kind}, one row at a time turned into a name field ('name') or a question ('leave'). 'keep' is the switch's own question
   const nextName = () => { let n = page.list().length + 1; while (page.list().some(c => c.name.toLowerCase() === `configuration ${n}`)) n++; return `Configuration ${n}`; };
   const naming = on => { form.hidden = !on; $('changedAsk').hidden = on; };
   const back = () => $('canvas').focus({preventScroll: true});
@@ -20,13 +20,15 @@ export function configurator(page) {
   function draw(force) {
     const now = page.current(), off = page.changed(), shy = off && page.dismissed();
     if (!off) naming(false); bar.hidden = !off || shy; if (off) { $('changedName').textContent = `“${now.name}”`; $('changedName').title = now.name; }
-    $('config').title = now ? `Configurations (C): ${now.name}` : 'Configurations (C)';
+    const keeps = !!now && page.keeps(); $('config').classList.toggle('keeps', keeps);
+    $('config').title = now ? `Configurations (C): ${now.name}${keeps ? ', auto-updating' : ''}` : 'Configurations (C)';
     if ($('configPop').hidden) return;
-    const key = JSON.stringify([page.list().map(c => [c.id, c.name]), now?.id, off, edit]); if (key === drawn && !force) return; drawn = key;
-    const at = document.activeElement?.closest?.('#configList [data-k]')?.dataset.k;
+    const key = JSON.stringify([page.list().map(c => [c.id, c.name]), now?.id, off, keeps, edit]); if (key === drawn && !force) return; drawn = key;
+    const at = document.activeElement?.closest?.('#configPop [data-k]')?.dataset.k;
     list.replaceChildren(...page.list().flatMap(c => [edit?.id === c.id ? edit.kind === 'name' ? editor(c) : leaving(c) : row(c, c === now), ...off && !edit && c === now ? [redo()] : []]));
+    $('configKeep').hidden = !now; $('configKeep').replaceChildren(...now ? edit?.kind === 'keep' ? asking(now) : [keeper(now, keeps, off)] : []);
     $('configNone').hidden = page.list().length > 0; field.placeholder = nextName();
-    if (at) [...list.querySelectorAll('[data-k]')].find(b => b.dataset.k === at)?.focus({preventScroll: true});
+    if (at) [...$('configPop').querySelectorAll('[data-k]')].find(b => b.dataset.k === at)?.focus({preventScroll: true});
   }
   const turn = (to, focus) => { edit = to; draw(true); list.querySelector(focus)?.focus(); };
   const stop = c => { edit = null; draw(true); [...list.querySelectorAll('[data-k]')].find(b => b.dataset.k === c.id)?.focus(); };
@@ -54,8 +56,24 @@ export function configurator(page) {
     li.append(tools); return li;
   }
 
+  /** The switch that saves edits into the current configuration as they are made. */
+  function keeper(now, on, off) {
+    const row = el('div', 'keeper'), name = el('p'), pick = el('div', 'pick');
+    name.append(el('span', '', 'Auto-update'), el('b', '', now.name)); row.title = `While this is on, what you move, resize or group is saved in “${now.name}” right away`;
+    pick.setAttribute('role', 'group'); pick.setAttribute('aria-label', `Auto-update ${now.name}`);
+    // Only edits made while it's on are saved, so earlier ones are asked about.
+    const set = to => { if (to === on) return; if (to && off) { edit = {id: '', kind: 'keep'}; draw(true); return $('configKeep').querySelector('button').focus(); } page.keep(to); };
+    for (const to of [false, true]) { const b = btn('', to ? 'On' : 'Off', () => set(to)); b.dataset.k = to ? 'keep on' : 'keep off'; b.setAttribute('aria-pressed', to === on); pick.append(b); }
+    row.append(name, pick); return row;
+  }
+  function asking(now) {
+    const tools = el('div', 'tools'), done = run => () => { run?.(); edit = null; if (run) page.keep(true); draw(true); $('configKeep').querySelector('[aria-pressed=true]').focus(); };
+    tools.append(btn('', 'Save them', done(() => page.update(true))), btn('', 'Reset', done(() => page.reset(true))), btn('', 'Cancel', done()));
+    return [el('p', '', `“${now.name}” already has changes that aren’t saved.`), tools];
+  }
+
   $('configForm').onsubmit = e => { e.preventDefault(); if (page.save(field.value.trim() || nextName()) === false) return; field.value = ''; page.close(); back(); };
-  $('configPop').onkeydown = e => { if (e.key !== 'Escape') return; e.stopPropagation(); const c = edit && page.list().find(x => x.id === edit.id); if (c) stop(c); else { page.close(); $('config').focus(); } };
+  $('configPop').onkeydown = e => { if (e.key !== 'Escape') return; e.stopPropagation(); if (edit?.kind === 'keep') { edit = null; draw(true); return $('configKeep').querySelector('[aria-pressed=true]').focus(); } const c = edit && page.list().find(x => x.id === edit.id); if (c) stop(c); else { page.close(); $('config').focus(); } };
   $('configReset').onclick = () => { page.reset(); back(); };
   $('configUpdate').onclick = () => { page.update(); back(); };
   $('configDismiss').onclick = () => { page.dismiss(); back(); };

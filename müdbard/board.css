@@ -27,6 +27,9 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .body img{width:100%;height:100%;display:block;object-fit:cover;pointer-events:none}
 .flip img{scale:-1 1}.gray img{filter:grayscale(1)}
 .is-type .body{background:none;overflow:visible;white-space:pre;line-height:1.05}
+.is-note textarea{display:block;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;overflow-wrap:anywhere;overflow:hidden;resize:none;outline:0!important;user-select:text;-webkit-user-select:text}
+.is-note textarea::placeholder{color:inherit;opacity:.5}
+.item.writing{z-index:99999!important}.writing .body{cursor:move}.writing textarea{cursor:text}
 .item.is-note{height:auto!important}.item.is-note .body{position:relative;inset:auto;min-height:var(--h)}
 .is-note .body{padding:16px;font-size:16px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
 .hex{position:absolute;left:10px;bottom:8px;font-family:var(--grot);font-size:12px}
@@ -39,6 +42,15 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 /* Tags hold their size on screen as you zoom out, up to the 24px left free above every item. */
 .tags{position:absolute;left:0;bottom:calc(100% + 5px*var(--k));max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:400 calc(10.5px*var(--k))/1.2 var(--grot);letter-spacing:-.01em;color:var(--soft);pointer-events:none}
 .tight .tags{bottom:auto;top:calc(5px*var(--k));left:calc(5px*var(--k));max-width:calc(100% - 10px*var(--k));padding:calc(3px*var(--k)) calc(6px*var(--k));border-radius:3px;background:var(--paper)}
+/* A small sheet of lines says a thing or a group has a note. It holds its size even when the tags have become too small to read. Resting the mouse on it shows the words. */
+.item.noted::after,.is-type.noted .body::after,.has{content:"";width:calc(18*var(--u));height:calc(18*var(--u));border-radius:3px;
+  background:linear-gradient(var(--ink) 0 0) calc(4*var(--u)) calc(5*var(--u))/calc(10*var(--u)) calc(1.5*var(--u)) no-repeat,linear-gradient(var(--ink) 0 0) calc(4*var(--u)) calc(8.250*var(--u))/calc(10*var(--u)) calc(1.5*var(--u)) no-repeat,linear-gradient(var(--ink) 0 0) calc(4*var(--u)) calc(11.500*var(--u))/calc(6*var(--u)) calc(1.5*var(--u)) no-repeat,var(--paper)}
+.item.noted::after{--u:calc(1px*var(--m));position:absolute;top:calc(5*var(--u));right:calc(5*var(--u));pointer-events:none}
+.item.is-type.noted::after{content:none}
+.is-type.noted .body::after{--u:max(.03em,calc(1px*var(--m)));display:inline-block;margin:-1em 0 -1em .3em;vertical-align:middle}
+.tight.noted .tags{max-width:calc(100% - 10px*var(--k) - 23px*var(--m))}
+.peek{position:fixed;z-index:3;left:0;top:0;width:max-content;max-width:min(280px,calc(100vw - 20px));max-height:210px;padding:10px;overflow:hidden;border-radius:3px;background:var(--paper);white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;animation:unroll var(--move)}
+.focusing .peek{display:none}
 .grip{position:absolute;right:calc(-6px*var(--k));bottom:calc(-6px*var(--k));width:calc(18px*var(--k));height:calc(18px*var(--k));cursor:nwse-resize}
 .sel .grip::after{content:"";position:absolute;inset:calc(3px*var(--k));background:var(--field);border:calc(1.5px*var(--k)) solid var(--ink);border-radius:2px}
 .loop{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;fill:color-mix(in srgb,var(--ink) 6%,transparent);stroke:var(--ink);stroke-width:1.5;stroke-dasharray:4 4}
@@ -73,7 +85,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .pop .pick button[aria-pressed=true]{background:var(--ink);color:var(--on)}
 /* The slider is made of tiles too. Right is finer. */
 .pop .pick input{appearance:none;-webkit-appearance:none;flex:1;min-width:0;height:32px;margin:0;padding:4px;background:var(--field);cursor:pointer;touch-action:none}
-.pop .pick input:focus-visible{outline:2px solid var(--ink)!important}
+.pop .pick input:focus-visible{outline:2px solid var(--mute)!important;outline-offset:-2px}
+.pop .pick button:focus-visible{outline-color:var(--mute);outline-offset:-2px}
 .pick input::-webkit-slider-thumb{-webkit-appearance:none;width:32px;height:24px;border-radius:3px;background:var(--ink)}
 .pick input::-moz-range-thumb{width:32px;height:24px;border:0;border-radius:3px;background:var(--ink)}
 .pick input::-moz-range-track{background:none}
@@ -82,7 +95,15 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .pop input{flex:1;min-width:0;height:32px;padding:0 10px;border:0;border-radius:3px;background:var(--field);color:inherit;font:inherit;outline:0!important}
 .pop p{margin:0;padding:2px 10px 6px;color:var(--soft);font-size:12px;line-height:16px}
 .pop form button{background:var(--ink);color:var(--on)}.pop form button:hover{background:var(--lit)}
-:is(.box,.pop,.focus,.toast,.dlg) :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+:is(.box,.pop,.focus,.perch,.toast,.dlg) :focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* Zen mode: nothing but the board. A thing opened up close shows without its tags and fields. */
+.nav,.panel,.changed{transition:opacity var(--move)}
+.zen :is(.nav,.dock,.panel,.changed){opacity:0;pointer-events:none}
+.zen .dock{translate:-50% 20px}
+.zen .empty,.zen .focus>:not(.hero),.zen .perch,.zen .name-tags{display:none}
+.zen .swatch{cursor:inherit}
+.zen .toast{bottom:max(20px,env(safe-area-inset-bottom))}
 
 /* Groups on the board: a quiet area behind their things, deeper where a drag would land */
 .ground{position:absolute;left:0;top:0;z-index:-1;border-radius:3px;background:color-mix(in srgb,var(--ink) 5%,transparent);transition:background-color 150ms,opacity 200ms;pointer-events:none}
@@ -94,9 +115,10 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .panel{position:fixed;z-index:3;left:10px;top:62px;width:300px;max-height:calc(100% - 72px);padding:10px;display:flex;flex-direction:column;gap:10px;background:var(--paper);border-radius:3px;transition:opacity var(--move);animation:unroll var(--move)}
 @keyframes unroll{from{clip-path:inset(0 0 100%)}to{clip-path:inset(0)}}
 .focusing .panel{opacity:0;pointer-events:none}
-.panel :is(button,input),.choose>input{font:inherit;color:inherit;letter-spacing:-.14px;border:0;border-radius:3px}
+.panel :is(button,input,textarea),.choose>input{font:inherit;color:inherit;letter-spacing:-.14px;border:0;border-radius:3px}
 .panel input{width:100%;min-width:0;height:32px;padding:0 10px;background:var(--field);flex:none;outline:0!important}
-.panel input::placeholder{color:var(--soft);opacity:1}
+.panel textarea{width:100%;min-width:0;padding:7px 10px;background:var(--field);line-height:18px;resize:none;outline:0!important}
+.panel :is(input,textarea)::placeholder{color:var(--soft);opacity:1}
 .panel button{height:32px;padding:0 10px;background:none;cursor:pointer;white-space:nowrap}
 .panel button:hover{background:var(--press)}
 .panel button[aria-pressed=true]{background:var(--ink);color:var(--on)}
@@ -125,6 +147,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .what,.n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .n{flex:0 1 auto;max-width:50%;font-size:12px;color:var(--soft)}.what{flex:0 1 auto}
 [aria-pressed=true] .n{color:inherit}
+.has{--u:.8px;display:inline-block;margin-right:6px;vertical-align:-3px}
 .panel .more{width:32px;padding:0;color:var(--soft)}
 .panel .edit{display:grid;gap:4px;padding:4px;background:var(--press);border-radius:3px}
 .edit form,.tools{display:flex;gap:4px}
@@ -146,7 +169,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #picked{gap:4px}
 
 /* Configurations: the menu, and the bar under the navbar while the board differs from the current one */
-#configPop{width:280px}
+#configPop{width:min(320px,calc(100vw - 20px))}
+#configKeep{margin-top:12px}
 #configList{display:grid;gap:4px;grid-template-columns:minmax(0,1fr);max-height:min(320px,45vh);margin:0;padding:0;overflow-y:auto;list-style:none}
 #configList:empty{display:none}
 #configList li{display:flex;gap:4px;min-width:0}
@@ -159,6 +183,16 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #configList .tools button{flex:1;padding:0 6px;background:var(--press);text-align:center}
 #configList .edit .tools button{background:var(--paper)}
 #configList .tools button:hover{background:var(--field)}
+.keeper{display:flex;align-items:center;gap:10px}
+.keeper p{display:flex;gap:.3em;flex:1;min-width:0;white-space:nowrap;padding:0 0 0 10px;color:inherit;font-size:14px;line-height:18.2px;letter-spacing:-.14px}
+.keeper b{min-width:0;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.keeper .pick{flex:none;width:92px}
+#configKeep:has(.tools){padding:4px;background:var(--press);border-radius:3px}
+#configKeep>p{padding:4px 6px 8px;color:inherit}
+#configKeep .tools button{flex:1;padding:0 6px;background:var(--paper);text-align:center}
+#configKeep .tools button:hover{background:var(--field)}
+/* A dot on the button while edits are being saved into a configuration */
+#config.keeps::before{content:"";position:absolute;top:5px;right:8px;width:5px;height:5px;border-radius:50%;background:currentColor}
 .changed{position:fixed;z-index:3;left:50%;top:62px;translate:-50% 0;max-width:calc(100vw - 20px);animation:unroll var(--move);transition:opacity var(--move)}
 .focusing .changed{opacity:0;pointer-events:none}
 .changed>*{display:flex;gap:4px;align-items:center;min-width:0}
@@ -175,10 +209,20 @@ main:has(.changed:not([hidden]))~.toast.up{top:114px}
 
 /* Focus view */
 .focus{position:fixed;inset:0;z-index:5;cursor:var(--arrow);overflow:hidden}
+.focus:focus{outline:none}
 .focus.out{pointer-events:none}
 .hero{position:absolute;transform-origin:0 0;border-radius:3px}
+/* Zoomed in: the picture has the screen, and what was around it waits until it's back */
+.focus.zooms{touch-action:none}.zooms .hero{user-select:none;-webkit-user-select:none}
+.hero.glides{transition:left var(--move),top var(--move),width var(--move),height var(--move)}
+.ask,.name-tags{transition:opacity 150ms}
+.near>:is(.ask,.spot),.near .name-tags{opacity:0;pointer-events:none}
+.near,.near .hero{cursor:grab}.near.pan,.near.pan .hero{cursor:grabbing}
+.near .hero.is-pin iframe{pointer-events:none}
+.zoomer{position:absolute;z-index:6;left:50%;bottom:max(20px,env(safe-area-inset-bottom));translate:-50% 0;gap:4px;cursor:default;animation:pop 350ms cubic-bezier(.4,0,.2,1) backwards}
+.zoomer button:nth-child(2){min-width:58px;font-variant-numeric:tabular-nums}
+.zoomer button:disabled{opacity:.4;cursor:default}
 .hero.is-type{display:grid;place-items:center}
-.hero textarea{position:absolute;inset:0;width:100%;height:100%;padding:20px;border:0;border-radius:4px;background:none;color:inherit;font:400 18px/1.35 Geist,sans-serif;resize:none}
 .name-tags{position:absolute;left:0;bottom:calc(100% + 2px);max-width:100%;padding:4px 0;border:0;background:none;color:var(--soft);font:400 12px/1.2 var(--grot);text-align:left;cursor:text;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .name-tags:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px);padding:6px 10px;border-radius:3px;background:var(--paper);outline:0!important;text-decoration:none}
@@ -206,28 +250,49 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 
 .ask{position:absolute;translate:-50% 0;width:min(380px,calc(100vw - 32px));animation:pop 350ms cubic-bezier(.4,0,.2,1) backwards}
 .ask form{display:flex;gap:4px}
+.jot{display:block;width:100%;height:32px;padding:7px 12px;border:0;border-radius:3px;background:var(--paper);color:inherit;font:400 14px/18px Geist,sans-serif;letter-spacing:-.14px;resize:none;overflow-y:auto;overflow-wrap:anywhere;outline:0!important}
+.jot:focus{background:var(--press)}.jot::placeholder{color:var(--soft);opacity:1}
 .ask input{flex:1;min-width:0;padding:0 12px;outline:0!important}
 .ask input:focus{background:var(--press)}
 .ask input::placeholder,.pop input::placeholder{color:var(--soft);opacity:1}
 .go{width:41px;padding:0;display:grid;place-items:center;background:var(--ink);color:var(--on)}
-/* The item's own tags, then two rows of tags or groups that would fit */
+/* A note's look: each color button has a dab of what it changes */
+.paints .chips{margin-bottom:4px}
+.paints button{display:flex;align-items:center}
+.paints button[aria-expanded=true]{background:var(--press)}.paints button:disabled{color:var(--soft);cursor:default}.paints button:disabled:hover{background:var(--paper)}
+.sizes{display:flex;border-radius:3px;background:var(--paper)}.sizes .size{width:32px;padding:0;justify-content:center;font-size:16px}.px{min-width:24px;line-height:32px;text-align:center}
+.dab{display:inline-grid;place-items:center;min-width:18px;height:18px;margin:0 8px 0 -4px;border-radius:3px;box-shadow:0 0 0 1px rgba(127,127,127,.35);font:500 11px/1 Geist,sans-serif}
+/* The item's own tags, a row of buttons, and what the pressed one opens: a field with two rows of tags or groups that would fit, or the note */
 .chips{display:flex;flex-wrap:wrap;justify-content:safe center;gap:4px;margin-bottom:10px}
-.ask>.chips:first-child{max-height:104px;overflow-y:auto}
-.fits{align-content:flex-start;margin:4px 0 10px;height:68px;overflow:hidden}
+.tray{margin-top:10px}
+.limit{margin:0;padding:7px 12px;border-radius:3px;background:var(--paper);text-align:center}
+.ask>.chips:not(.fits){max-height:104px;overflow-y:auto}
+.fits{align-content:flex-start;margin:4px 0 0;height:68px;overflow:hidden}
 .chips button,.tools2 button{height:32px;padding:0 12px;border:0;border-radius:3px;background:var(--paper);color:inherit;font:inherit;letter-spacing:-.14px;white-space:nowrap;cursor:pointer}
 .chips button span{margin-left:8px;color:var(--soft)}
 .fits button{flex:0 0 auto;max-width:200px;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
 .fits button:hover{color:var(--ink)}
 .tools2{display:flex;justify-content:center;gap:4px}
 .tools2 button{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.tools2 button:last-child{flex:none}
+.tools2 button:not(.do-group){flex:none}
+.tools2 .has{--u:.75px;margin:0 -3px 0 7px;background-color:transparent}.tools2 [aria-pressed=true] .has{filter:invert(1)}
 .chips button:hover,.tools2 button:hover{background:var(--press)}
 .tools2 [aria-pressed=true],.tools2 [aria-pressed=true]:hover{background:var(--ink);color:var(--on)}
 .foot{margin:8px 0 0;min-height:18px;text-align:center;font-size:13px;color:var(--soft)}
 .foot a,.foot button{padding:0;border:0;background:none;font:inherit;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.out :is(.tag,.tile,.ask,.name-tags){opacity:0;transition:opacity 150ms;animation:none}
+.out :is(.tag,.tile,.ask,.name-tags,.zoomer){opacity:0;transition:opacity 150ms;animation:none}
 
-.toast{position:fixed;z-index:20;left:50%;bottom:64px;translate:-50% 0;display:flex;gap:14px;align-items:center;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:3px;background:var(--ink);color:var(--on)}
+/* A note's bar: beside it on the board, in the toolbar's paper. What a button opens grows away from the note. */
+.perch{position:fixed;z-index:3;translate:none;width:max-content;max-width:min(316px,calc(100vw - 20px));padding:6px 8px;display:flex;flex-direction:column;border-radius:3px;background:var(--paper);cursor:default}
+.perch[data-side=above]{flex-direction:column-reverse}.perch .tray{margin:8px 0 2px}.perch[data-side=above] .tray{margin:2px 0 8px}
+.perch.gone,.picker.gone{visibility:hidden}.perch~.picker{position:fixed}
+.perch .tools2{justify-content:flex-start}.perch[data-side=left] .tools2{justify-content:flex-end}
+.perch :is(.chips,.fits){justify-content:flex-start}.perch .tray>.chips:not(.fits){margin-bottom:4px}.perch .tray:has(form:not([hidden])){width:300px;max-width:100%}
+.perch :is(.chips button,input,.sizes){background:var(--field)}.perch .chips button:hover,.perch input:focus{background:var(--press)}.perch .paints button:disabled:hover{background:var(--field)}.perch .sizes .size:not(:hover){background:none}
+.perch .fits{height:auto;max-height:68px}.perch .fits:empty{margin:0}
+.perch .foot[style*=hidden]{display:none}.perch .paints .chips:last-of-type{margin:0}
+
+.toast{position:fixed;z-index:20;left:50%;bottom:64px;translate:-50% 0;display:flex;gap:14px;align-items:center;width:max-content;max-width:calc(100vw - 32px);padding:10px 14px;border-radius:3px;background:var(--ink);color:var(--on)}
 .toast.up{bottom:auto;top:66px} /* clear of the open add menu */
 .toast button{padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:500;text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
 .toast :focus-visible{outline-color:var(--on)}

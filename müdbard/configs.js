@@ -2,14 +2,17 @@
 // size and stacking, which groups exist and what is in them. The things themselves, their tags and their contents belong
 // to the board, so every configuration shares them.
 //
-// {id, name, places}, where places has one row for each thing, back to front: [id, x, y, w, h, group, size, head].
-// `group` is '' for none, `size` is the text size or 0, and `head` is 1 for a group's heading. A configuration is never
-// changed in place, only replaced, so the undo history can hold on to old ones.
+// {id, name, places}, where places has one row for each thing, back to front: [id, x, y, w, h, group, size, head, about].
+// `group` is '' for none, `size` is the text size or 0, and `head` is 1 for a group's heading. `about` is the group's note,
+// left out when there is none: headings come and go with configurations, so the note has to be kept with each. A configuration
+// is never changed in place, only replaced, so the undo history can hold on to old ones.
 import {heading, areas, box, touch, join, GAP, LABEL} from './groups.js';
 
 export const MOST = 20; // on one board. The database has the same limit.
 
-export const placesOf = items => items.map(i => [i.id, i.x, i.y, i.w, i.h, i.group || '', i.size || 0, i.head ? 1 : 0]);
+export const placesOf = items => items.map(i => [i.id, i.x, i.y, i.w, i.h, i.group || '', i.size || 0, i.head ? 1 : 0, ...i.head && i.about ? [i.about] : []]);
+/** The configuration with a group's note changed. A note doesn't count as rearranging, so it goes into every configuration that has the group. */
+export const annotate = (config, group, about) => config.places.some(p => p[7] && p[5] === group) ? {...config, places: config.places.map(p => p[7] && p[5] === group ? [...p.slice(0, 8), ...about ? [about] : []] : p)} : config;
 
 /**
  * The board's things put the way a configuration has them, as a new list. The two can have drifted apart since:
@@ -19,11 +22,11 @@ export const placesOf = items => items.map(i => [i.id, i.x, i.y, i.w, i.h, i.gro
 export function arrange(items, places, uid) {
   const now = new Map(items.filter(i => !i.head).map(i => [i.id, i])), known = new Set(), full = new Set(), live = new Set(), out = [];
   for (const [id, , , , , g, , head] of places) if (!head) { known.add(id); if (g) { full.add(g); if (now.has(id)) live.add(g); } }
-  const strays = [...now.values()].filter(i => !known.has(i.id)), kept = new Set(strays.map(i => i.group).filter(Boolean)), heads = new Set(), used = new Set();
-  for (const [id, x, y, w, h, group, size, head] of places) {
+  const strays = [...now.values()].filter(i => !known.has(i.id)), kept = new Set(strays.map(i => i.group).filter(Boolean)), heads = new Set(), used = new Set(), notes = new Map(items.filter(i => i.head).map(i => [i.group, i.about]));
+  for (const [id, x, y, w, h, group, size, head, about] of places) {
     if (used.has(id)) continue;
     let i;
-    if (head) { if (heads.has(group) || full.has(group) && !live.has(group) && !kept.has(group)) continue; heads.add(group); i = heading(id, group); }
+    if (head) { if (heads.has(group) || full.has(group) && !live.has(group) && !kept.has(group)) continue; heads.add(group); i = heading(id, group); const text = notes.get(group) || about; if (text) i.about = text; }
     else { if (!now.has(id)) continue; i = {...now.get(id)}; if (group) i.group = group; else delete i.group; }
     Object.assign(i, {x, y, w, h}); if (size) i.size = size; used.add(id); out.push(i);
   }
@@ -34,6 +37,8 @@ export function arrange(items, places, uid) {
 const key = items => items.map(i => JSON.stringify([i.head ? '' : i.id, i.group || '', i.x, i.y, i.w, i.h])).sort().join();
 /** Whether things sit and are grouped the way a configuration has them. Stacking alone doesn't count as a difference. */
 export const matches = (items, places, uid) => key(items) === key(arrange(items, places, uid));
+/** Whether two lists have the same things in the same places and groups. */
+export const alike = (a, b) => key(a) === key(b);
 /** A short number that changes when the arrangement does. */
 export function fingerprint(items) { let h = 0; for (const c of key(items)) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return h; }
 
@@ -73,7 +78,7 @@ export function refit(config, item) {
 /** Checks a configuration that came from outside. Returns null when it can't be used. */
 export function cleanConfig(c) {
   const num = (v, a, b) => Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : null, name = String(c?.name ?? '').trim().slice(0, 60); if (!name || !Array.isArray(c.places)) return null;
-  const places = c.places.slice(0, 3000).filter(Array.isArray).map(([id, x, y, w, h, group, size, head]) =>
-    [String(id), num(x, -1e6, 1e6), num(y, -1e6, 1e6), num(w, 4, 2e4), num(h, 4, 2e4), typeof group === 'string' ? group.slice(0, 60) : '', size ? num(size, 4, 2000) : 0, head && group ? 1 : 0]).filter(p => !p.includes(null));
+  const places = c.places.slice(0, 3000).filter(Array.isArray).map(([id, x, y, w, h, group, size, head, about]) =>
+    [String(id), num(x, -1e6, 1e6), num(y, -1e6, 1e6), num(w, 4, 2e4), num(h, 4, 2e4), typeof group === 'string' ? group.slice(0, 60) : '', size ? num(size, 4, 2000) : 0, head && group ? 1 : 0, ...head && group && typeof about === 'string' && about.trim() ? [about.slice(0, 5000)] : []]).filter(p => !p.includes(null));
   return {id: String(c.id), name, places};
 }

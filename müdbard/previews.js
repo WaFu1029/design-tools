@@ -1,7 +1,7 @@
 // A small picture of a whole board, drawn on a canvas: every thing in its place, with the groups behind.
 // Pins and Figma frames are plain tiles, because only Pinterest and Figma can show what's in them.
 import {areas, box} from './groups.js';
-import {inkOn} from './color.js';
+import {inkOf} from './color.js';
 
 /** The lines of a text that fit in a box, broken between words. */
 function wrap(g, text, wide, most) {
@@ -55,7 +55,7 @@ export async function drawPreview(canvas, items, {imageOf, readable, colors}) {
         const plain = i.type === 'pin' || i.type === 'figma', back = plain ? colors.press : i.hex; g.fillStyle = back; g.fillRect(x, y, w, h);
         const text = i.type === 'note' ? i.text : i.type === 'pin' ? 'Pinterest' : i.type === 'figma' ? i.title || 'Figma' : '';
         if (text) {
-          const size = 16 * z, inset = size; g.fillStyle = plain ? colors.ink : inkOn(i.hex); g.font = `${size}px Geist, sans-serif`; g.textBaseline = 'top';
+          const size = (i.px || 16) * z, inset = 16 * z; g.fillStyle = plain ? colors.ink : inkOf(i); g.font = `${size}px Geist, sans-serif`; g.textBaseline = 'top';
           wrap(g, text, w - 2 * inset, Math.max(1, Math.floor((h - 2 * inset) / size / 1.35))).forEach((t, n) => g.fillText(t, x + inset, y + inset + n * size * 1.35));
         }
       }

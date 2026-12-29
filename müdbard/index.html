@@ -64,6 +64,7 @@
     <svg class="loop" id="loop" hidden aria-hidden="true"><path/></svg>
   </div>
   <div class="empty" id="empty" hidden><p>Drop images here, or paste them. The plus button adds notes and colors too.</p></div>
+  <div class="peek" id="peek" aria-hidden="true" hidden></div>
   <aside class="panel" id="panel" aria-label="Organize" hidden>
     <div class="lead"><input id="findTag" maxlength="60" autocomplete="off" placeholder="Find or make a tag or group" aria-label="Find or make a tag or group"><button id="grip" type="button" aria-label="Move this panel with the arrow keys, or resize it with Alt and the arrow keys. Home and End put it in the left and right corners" title="Drag to move. It snaps to the left and right corners. Double-click to put it back at its first size"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.500 5h0M12.500 5h0M7.500 10h0M12.500 10h0M7.500 15h0M12.500 15h0"/></svg></button></div>
     <div class="lists" id="lists"></div>
@@ -93,12 +94,14 @@
       <ul id="configList"></ul>
       <p id="configNone">Save how things are placed and grouped, then try another arrangement. You can switch between them at any time.</p>
       <form id="configForm"><input id="configName" maxlength="60" autocomplete="off" aria-label="Name for a new configuration"><button type="submit">Save</button></form>
+      <div id="configKeep" hidden></div>
     </div>
     <div class="pop" id="viewPop" hidden>
       <div class="pick" id="themes" data-look="theme" role="group" aria-label="Theme"><p>Theme</p><button type="button" value="light">Light</button><button type="button" value="dark">Dark</button><button type="button" value="custom" aria-expanded="false">Custom</button></div>
       <div class="pick" id="grids" data-look="grid" role="group" aria-label="Background"><p>Background</p><button type="button" value="dots">Dots</button><button type="button" value="grid">Grid</button><button type="button" value="lines">Lines</button><button type="button" value="none">None</button></div>
       <div class="pick" id="steps"><p id="stepName">Resolution</p><input id="step" data-look="step" type="range" min="0" max="100" aria-labelledby="stepName"></div>
       <div class="pick" id="full" role="group" aria-label="Full screen"><p>Full screen</p><button type="button" value="off" title="F">Off</button><button type="button" value="on" title="F">On</button></div>
+      <div class="pick" id="zen" role="group" aria-label="Zen mode"><p>Zen mode</p><button type="button" value="off" title="Z" aria-pressed="true">Off</button><button type="button" value="on" title="Z" aria-pressed="false">On</button></div>
     </div>
     <div class="pop" id="addPop" hidden>
       <button id="addImage" type="button">Images from your device</button>
