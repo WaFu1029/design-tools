@@ -473,7 +473,10 @@ addEventListener('keydown', e => {
   else if (/^arrow/.test(k) && (sel.size || it)) {
     e.preventDefault(); if (!sel.size) sel.add(it.dataset.id); if (!e.repeat) remember(); const d = e.shiftKey ? 10 : 1;
     for (const i of board.items) if (sel.has(i.id)) { i.x += k === 'arrowleft' ? -d : k === 'arrowright' ? d : 0; i.y += k === 'arrowup' ? -d : k === 'arrowdown' ? d : 0; } changed();
-  } else if (k === 'v') setTool('select'); else if (k === 'l') setTool('lasso'); else if (k === 'a') { e.preventDefault(); addMenu(true); }
+  } else if (e.repeat && 'vlaoc'.includes(k)) return;
+  else if (k === 'v' || k === 'l' || k === 'a') {
+    e.preventDefault(); bounce($({v: 'select', l: 'lasso', a: 'add'}[k])); if (k === 'a') addMenu(true); else setTool(k === 'v' ? 'select' : 'lasso');
+  }
   else if (k === 'f' && !e.repeat) { e.preventDefault(); fullScreen(!isFull()); }
   else if (k === 'o') { e.preventDefault(); $('organize').click(); }
   else if (k === 'c') { e.preventDefault(); $('config').click(); }
@@ -513,6 +516,13 @@ function drawer(which) {
   else if (which) $(which + 'Pop').querySelector('button[aria-pressed=true],button').focus({preventScroll: true});
 }
 const addMenu = open => drawer(open ? 'add' : ''), opened = () => DRAWERS.find(id => !$(id + 'Pop').hidden);
+/** A toolbar icon dips and springs back when it's used, by click or by key. */
+function bounce(b) {
+  const i = b?.querySelector('svg'); if (!i || calm.matches) return;
+  for (const a of i.getAnimations()) a.cancel();
+  i.animate({scale: [1, .78, 1.16, .95, 1], offset: [0, .22, .55, .8, 1], easing: 'ease-in-out'}, 380);
+}
+$('dock').addEventListener('click', e => bounce(e.target.closest('.box button')));
 $('select').onclick = () => setTool('select'); $('lasso').onclick = () => setTool(tool === 'lasso' ? 'select' : 'lasso');
 $('add').onclick = () => addMenu(opened() !== 'add'); $('view').onclick = () => drawer(opened() === 'view' ? '' : 'view');
 for (const id of ['config', 'tag', 'group']) $(id).onclick = () => drawer(opened() === id ? '' : id);
