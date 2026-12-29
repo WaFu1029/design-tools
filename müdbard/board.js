@@ -1,3 +1,4 @@
+import {offerApp} from './download.js';
 import * as store from './online/store.js';
 import {sync} from './online/sync.js';
 import {CONNECTOR, API, supabase} from './online/config.js';
@@ -516,7 +517,7 @@ canvas.addEventListener('focusin', e => { // tabbing to something off screen bri
 });
 
 /* ---------- Keys, paste, drop ---------- */
-const typing = e => e.target.matches?.('input,textarea') || $('dlg').open;
+const typing = e => e.target.matches?.('input,textarea') || !!document.querySelector('dialog[open]');
 addEventListener('keydown', e => {
   if (pageOpen()) { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) openPage(''); return; }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && /^[<>,.]$/.test(e.key) && (focus?.place || !focus && !typing(e))) { e.preventDefault(); return textSize(/[<,]/.test(e.key) ? -1 : 1, e.repeat); }
@@ -1371,7 +1372,8 @@ $('settings').onclick = () => openPage('settings');
 $('myBoards').onclick = () => openPage('boards');
 onPage('boards', () => shelf.draw(true));
 $('keep').onclick = () => openDialog();
-$('dlg').onclick = e => { if (e.target === $('dlg') || e.target.closest('.x')) $('dlg').close(); };
+for (const d of [$('dlg'), $('mac')]) d.onclick = e => { if (e.target === d || e.target.closest('.x')) d.close(); };
+offerApp(() => openWindow($('mac')));
 $('google').onclick = async () => {
   $('google').disabled = true; flush(); if (wanted) try { sessionStorage.setItem('mudbard-wanted', wanted); } catch {}
   try { const {error} = await (await supabase()).auth.signInWithOAuth({provider: 'google', options: {redirectTo: location.origin + location.pathname}}); if (error) throw error; }

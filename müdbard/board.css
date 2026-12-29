@@ -331,21 +331,24 @@ input.name-tags{width:100%;min-width:240px;max-width:none;bottom:calc(100% + 4px
 .howto{display:grid;gap:16px}
 :is(.howto,.mine) .quiet{color:var(--soft);font-size:14px;line-height:20px}
 /* Settings and signing in: as wide as the navbar, with bigger text */
-#dlg{width:min(600px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-width:none;padding:32px;font-size:16px;line-height:24px}
-#dlg:has(#signedIn:not([hidden])){margin-top:max(16px,7dvh);max-height:calc(100dvh - 16px - max(16px,7dvh))} /* so the picker stays put as the steps change length */
-#dlg>div{gap:16px;margin-top:16px}
-#dlg h2{font-size:26px;letter-spacing:-.5px}
-#dlg h3{margin-top:24px;font-size:18px;line-height:24px}
-#dlg ol{padding-left:22px;gap:10px}
-#dlg .main{height:48px}
-#dlg .x{top:16px;right:16px;font-size:24px}
-#dlg .addr{padding:12px 16px}
-#dlg code{font-size:14px}
+.dlg.big{width:min(600px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;scrollbar-width:none;padding:32px;font-size:16px;line-height:24px}
+.dlg.big:has(#signedIn:not([hidden])){margin-top:max(16px,7dvh);max-height:calc(100dvh - 16px - max(16px,7dvh))} /* so the picker stays put as the steps change length */
+.dlg.big>div{gap:16px;margin-top:16px}
+.dlg.big h2{font-size:26px;letter-spacing:-.5px}
+.dlg.big h3{margin-top:24px;font-size:18px;line-height:24px}
+.dlg.big ol{padding-left:22px;gap:10px}
+.dlg.big .main{height:48px}
+.dlg.big .x{top:16px;right:16px;font-size:24px}
+.dlg.big .addr{padding:12px 16px}
+.dlg.big code{font-size:14px}
 .main{height:40px;padding:0 16px;border:0;border-radius:3px;background:var(--ink);color:var(--on);font:inherit;font-weight:500;cursor:pointer}
 .main:disabled{opacity:.5}
+a.main{display:grid;place-items:center;color:var(--on);text-decoration:none}
+#mac .quiet{color:var(--soft);font-size:14px;line-height:20px}
+.files{display:flex;flex-wrap:wrap;gap:10px}.files a{flex:1 1 220px}.files a:not(:first-child){background:var(--press);color:var(--ink)}
 .plain{justify-self:start;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .addr{display:flex;gap:10px;align-items:center;padding:10px;background:var(--field);border-radius:3px}
 .addr code{flex:1;font:400 12px/1.4 var(--grot);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
 
-@media(max-width:719px){.panel :is(#grip,.rim){display:none}.panel,.lists h2{cursor:auto}#dlg{padding:20px}#dlg .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}.changed p{padding-right:4px}.changed b{display:none}.changed span::first-letter{text-transform:uppercase}.changed span{display:block}.changed button{padding:0 8px}}
+@media(max-width:719px){.panel :is(#grip,.rim){display:none}.panel,.lists h2{cursor:auto}.dlg.big{padding:20px}.dlg.big .x{top:8px;right:8px}.panel{left:10px;right:10px;top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 52px);width:auto;max-height:46%;animation-name:rise}.choose{bottom:calc(100% + 58px)}#picked{left:50%;top:auto;bottom:calc(100% + 8px);translate:-50% 0}.word{max-width:36vw}.changed p{padding-right:4px}.changed b{display:none}.changed span::first-letter{text-transform:uppercase}.changed span{display:block}.changed button{padding:0 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

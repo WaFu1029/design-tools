@@ -24,7 +24,9 @@ body{margin:0;background:var(--ground);color:var(--ink);font:400 14px/18.2px Gei
 .logo{left:0;width:41px;background:var(--paper);color:var(--ink)}
 .logo svg{overflow:visible} /* its height is a fraction of a pixel; keep the circles round */
 .nav .cta{right:0;width:118px;padding:0;background:var(--ink);color:var(--on)}
-.nav.open :is(.logo,.cta){visibility:hidden}
+.nav .get{position:absolute;z-index:2;top:1px;right:122px;width:96px;height:30px;padding:0;border-radius:3px;background:var(--paper)}
+.nav:has(.get:not([hidden])):not(.open) .top{right:222px}
+.nav.open :is(.logo,.cta,.get){visibility:hidden}
 
 .nav .top{position:absolute;z-index:1;top:1px;left:45px;right:122px;height:30px;padding:0 10px;border-radius:3px;background:var(--paper);display:flex;align-items:center;justify-content:space-between;transition:top var(--move),left var(--move),right var(--move),height var(--move),padding var(--move)}
 .nav.open .top{top:16px;left:16px;right:16px;height:18.2px;padding:0}
@@ -51,3 +53,4 @@ body{margin:0;background:var(--ground);color:var(--ink);font:400 14px/18.2px Gei
 @media(prefers-reduced-motion:reduce){.nav *,.nav{transition:none!important}}
 /* On a phone the bottom row breaks in two: the legal pages, then the rest. */
 @media(max-width:430px){.legal::after{content:"";flex:0 0 100%;order:1}#tutorial,#myBoards,#settings{order:2}#tutorial{margin-left:0}}
+@media(max-width:480px){.nav .get{display:none}.nav:has(.get:not([hidden])):not(.open) .top{right:122px}}

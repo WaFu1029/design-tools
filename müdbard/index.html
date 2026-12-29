@@ -41,6 +41,7 @@
     <span class="name">Müdbard</span><span class="at" id="boardName"></span><span class="sign" aria-hidden="true"></span>
   </button>
   <button class="cta" id="connect" type="button">Sign in</button>
+  <button class="get" id="download" type="button" hidden>Download</button>
   <div class="clip">
     <div class="about" id="about">
       <p class="intro">A moodboard built for organizing. Collect inspiration, tag it, group it, and find what belongs together. The AI app you already use can sort your boards with you, if you connect it.</p>
@@ -149,7 +150,7 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <input id="file" type="file" accept="image/*" multiple hidden>
 
-<dialog class="dlg" id="dlg" aria-labelledby="dlgTitle">
+<dialog class="dlg big" id="dlg" aria-labelledby="dlgTitle">
   <button class="x" type="button" aria-label="Close">×</button>
   <h2 id="dlgTitle" tabindex="-1" autofocus></h2>
   <div id="signedOut">
@@ -177,6 +178,21 @@
     <p id="leaveSaid" role="status" hidden></p>
     <button class="main" id="leaveYes" type="button">Delete my account</button>
     <button class="plain" id="leaveNo" type="button">Cancel</button>
+  </div>
+</dialog>
+<dialog class="dlg big" id="mac" aria-labelledby="macTitle">
+  <button class="x" type="button" aria-label="Close">×</button>
+  <h2 id="macTitle" tabindex="-1" autofocus>Müdbard for Mac</h2>
+  <div>
+    <p id="macWhy">Müdbard in a window of its own, with its icon in your Dock. It opens without internet too. Sign in there and your online boards come along.</p>
+    <div class="files"><a class="main" id="macApple">Download for Apple silicon</a><a class="main" id="macIntel">Download for Intel</a></div>
+    <p class="quiet">Not sure which? Open About This Mac in the Apple menu. If it says Apple M1 or any other M, take Apple silicon. It needs macOS 13 or newer.</p>
+    <h3>Opening it the first time</h3>
+    <ol>
+      <li>Open the file you downloaded, and drag Müdbard onto Applications.</li>
+      <li>Open Müdbard from Applications. Your Mac will say it can’t check it, because it isn’t registered with Apple. Click Done.</li>
+      <li>In System Settings, open Privacy &amp; Security, scroll down to Müdbard and click Open Anyway. You do this once for each version.</li>
+    </ol>
   </div>
 </dialog>
 <script src="nav.js"></script>
