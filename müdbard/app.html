@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Back to Müdbard</title>
+<script src="theme.js"></script>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap">
+<link rel="stylesheet" href="nav.css">
+<style>
+body{min-height:100vh;display:grid;place-items:center;padding:20px;box-sizing:border-box;font-size:16px;line-height:1.55}
+main{width:min(440px,100%)}
+h1{margin:0 0 12px;font-size:28px;line-height:1.15;font-weight:500;letter-spacing:-.03em}
+p{margin:0 0 24px;text-wrap:pretty}
+.go{display:inline-block;padding:11px 16px;border-radius:3px;background:var(--ink);color:var(--ground);font-weight:500;font-size:14px;line-height:18px;text-decoration:none}
+.go:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">Opening Müdbard…</h1>
+  <p id="what">If your browser asks, let it open Müdbard. You can close this tab after that.</p>
+  <a class="go" id="go" href="mudbard://open">Open Müdbard</a>
+</main>
+<script>
+// Where signing in for the Mac app ends: this hands what Google and Supabase sent back to the app. The code in it only
+// works together with a key the app kept to itself. It leaves the address bar, and so the history, right away.
+{
+  const from = [new URLSearchParams(location.search), new URLSearchParams(location.hash.slice(1))], q = new URLSearchParams();
+  for (const k of ['code', 'error', 'error_description']) for (const f of from) if (f.has(k) && !q.has(k)) q.set(k, f.get(k));
+  history.replaceState(null, '', location.pathname);
+  if (q.has('error')) { document.getElementById('title').textContent = 'Signing in didn’t finish'; document.getElementById('what').textContent = 'Go back to Müdbard and try again.'; }
+  const to = 'mudbard://signed-in' + (q.size ? '?' + q : ''); document.getElementById('go').href = to; if (q.size) location.href = to;
+  else { document.getElementById('title').textContent = 'Müdbard for Mac'; document.getElementById('what').textContent = 'This page brings you back to the app after you sign in.'; }
+}
+</script>
+</body>
+</html>
