@@ -15,6 +15,7 @@ import {picker} from './picker.js';
 import {palette, contrast} from './palette.js';
 import {boardsPage} from './boards.js';
 import {connectSteps} from './apps.js';
+import {linkedApps} from './online/linked.js';
 import {openPage, pageOpen, onPage, startPages} from './pages.js';
 import {figmaOf, isFigma, pageOf, embedOf, isSvg, isLayers} from './figma.js';
 
@@ -1274,9 +1275,10 @@ async function forget(id) {
 }
 const forgetAccount = async () => { for (const b of await store.all('bases')) { await forget(b.id); await store.del('bases', b.id); } };
 async function signedIn(client, who, fresh) {
-  user = who; db = client; account();
+  user = who; db = client;
   let was = null; try { was = localStorage.getItem('mudbard-user'); localStorage.setItem('mudbard-user', who.id); } catch {}
-  if (was && was !== who.id) { await forgetAccount(); org.forget(); }
+  if (was && was !== who.id) { linked.stop(); await forgetAccount(); org.forget(); }
+  account(); linked.start(client);
   let live = false; const came = [];
   cloud = sync(client, who.id, {
     boards: () => boards, clean, cleanConfig,
@@ -1305,8 +1307,17 @@ async function signedIn(client, who, fresh) {
   if (came.length && board !== came.at(-1)) show(came.at(-1));
   toast(boards.length > 1 ? 'You’re signed in. Open the menu for My boards.' : 'You’re signed in. This board is saved online now.');
 }
+/** Once an AI app is connected, the button says so. It still opens the steps, to connect another. */
+const linked = linkedApps((names, added) => {
+  account(); if (!added) return;
+  if ($('dlg').open) $('dlg').close();
+  toast(`${added} is connected.`);
+});
+const listed = names => names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
 function account() {
-  $('connect').textContent = user ? 'Connect AI' : 'Sign in'; $('signedOut').hidden = $('keep').hidden = $('signIn').hidden = !!user; $('signedIn').hidden = $('signOut').hidden = !user; $('address').textContent = CONNECTOR;
+  const apps = linked.names(), on = apps.length ? `You’ve connected ${listed(apps)}.` : '';
+  $('connectApp').textContent = apps.length ? 'Connect another' : 'Connect'; $('appNote').textContent = on || 'Let Claude, ChatGPT or another app sort your boards with you.';
+  $('connect').textContent = on ? 'Connected' : user ? 'Connect AI' : 'Sign in'; $('useWith').textContent = on ? `${on} To connect another app, use the same address.` : 'Use Müdbard with the AI app you already have. Every app takes the same address.'; $('signedOut').hidden = $('keep').hidden = $('signIn').hidden = !!user; $('signedIn').hidden = $('signOut').hidden = !user; $('address').textContent = CONNECTOR;
   $('whoTitle').textContent = user ? user.email || 'Signed in' : 'Not signed in'; $('who').textContent = user ? 'Your boards are saved online.' : 'Your boards are saved in this browser only.';
 }
 // Google can only send people back to addresses on Supabase's list: the public page, and this one local address.
@@ -1314,7 +1325,8 @@ const LOCAL = 'http://127.0.0.1:8000', preview = ['127.0.0.1', 'localhost'].incl
 $('google').disabled = preview; $('here').hidden = !preview;
 /** Opens a window with nothing else left open behind it. */
 function openWindow(d) { drawer(''); if ($('nav').classList.contains('open')) $('toggle').click(); if (!d.open) d.showModal(); }
-function openDialog(title = user ? 'Connect AI' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); }
+function openDialog(title = user ? 'Connect AI' : 'Sign in') { $('dlgTitle').textContent = title; openWindow($('dlg')); if (user) linked.watch(true); }
+$('dlg').addEventListener('close', () => linked.watch(false));
 connectSteps($('apps'), $('howto'));
 $('connect').onclick = $('connectApp').onclick = $('signIn').onclick = () => openDialog();
 $('settings').onclick = () => openPage('settings');
@@ -1332,7 +1344,7 @@ $('signOut').onclick = async () => {
   const safe = await cloud?.flush(); $('signOut').disabled = false;
   if (safe === false) return toast('Some changes aren’t saved online yet. Check your connection, then sign out again.');
   await cloud?.stop(); const client = db; cloud = user = db = null; await client?.auth.signOut({scope: 'local'});
-  await forgetAccount(); org.forget(); try { localStorage.removeItem('mudbard-user'); } catch {}
+  linked.stop(); await forgetAccount(); org.forget(); try { localStorage.removeItem('mudbard-user'); } catch {}
   $('google').disabled = preview; account(); toast('Signed out. Your boards are in your account.');
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText(CONNECTOR); $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 2000); } catch { getSelection().selectAllChildren($('address')); } };
@@ -1342,11 +1354,11 @@ async function resume() {
   if (no) { history.replaceState(null, '', location.pathname); console.warn('Müdbard sign-in', no); toast((q.get('error') || h.get('error')) === 'access_denied' ? 'Signing in was cancelled.' : 'Signing in didn’t work. Try again.'); }
   try { const w = sessionStorage.getItem('mudbard-wanted'); if (w) { wanted ||= w; sessionStorage.removeItem('mudbard-wanted'); } } catch {}
   let had = false; try { had = Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)); } catch {}
-  if (!had && !back) return void openWanted(true);
+  if (!had && !back) { linked.stop(); account(); return void openWanted(true); }
   try {
     const client = await supabase(), {data} = await client.auth.getSession();
     if (back) history.replaceState(null, '', location.pathname);
-    if (data.session) await signedIn(client, data.session.user, back); else { if (back) toast('Signing in didn’t work. Try again.'); openWanted(true); }
+    if (data.session) await signedIn(client, data.session.user, back); else { linked.stop(); account(); if (back) toast('Signing in didn’t work. Try again.'); openWanted(true); }
   } catch (e) { console.warn(e); toast('Your online boards can’t be reached right now. Changes stay in this browser until they can.'); }
 }
 

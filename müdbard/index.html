@@ -140,7 +140,7 @@
     </div></div>
     <div class="set"><h2>Account</h2><div class="rows">
       <div><div><h3 id="whoTitle"></h3><p id="who"></p></div><button class="act" id="signOut" type="button" hidden>Sign out</button><button class="act" id="signIn" type="button">Sign in</button></div>
-      <div><div><h3>AI app</h3><p>Let Claude, ChatGPT or another app sort your boards with you.</p></div><button class="act" id="connectApp" type="button">Connect</button></div>
+      <div><div><h3>AI app</h3><p id="appNote">Let Claude, ChatGPT or another app sort your boards with you.</p></div><button class="act" id="connectApp" type="button">Connect</button></div>
     </div></div>
   </section>
 </div>
@@ -157,7 +157,7 @@
     <p>By continuing you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy policy</a>.</p>
   </div>
   <div id="signedIn" hidden>
-    <p>Use Müdbard with the AI app you already have. Every app takes the same address.</p>
+    <p id="useWith">Use Müdbard with the AI app you already have. Every app takes the same address.</p>
     <div class="addr"><code id="address"></code><button class="plain" id="copy" type="button">Copy</button></div>
     <div class="apps" id="apps" role="group" aria-label="Your AI app"></div>
     <div class="howto" id="howto" aria-live="polite"></div>
