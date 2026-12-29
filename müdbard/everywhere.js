@@ -1,5 +1,6 @@
-// Adding a tag to everything it fits. The page can only judge colors, so this says which tags are about color, and whether
-// a thing has enough of one. For any other tag, an AI app someone connected has to look, and `request` is what to ask it.
+// Adding a tag to everything it fits. This says which tags are about color, and whether a thing has enough of one, which is
+// sure enough to tag without asking. For any other word see.js looks at the pictures and only suggests. An AI app someone
+// connected can look instead, and `request` is what to ask it.
 import {looks, family, lch, WORDS, HUES} from './color.js';
 import {low, MAX} from './groups.js';
 

@@ -9,6 +9,7 @@ import {MAX, KEEP, LONG, most, areas, within, touch, hasTag, groupsOn, prune, sw
 import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
 import {judge, asked} from './everywhere.js';
+import * as see from './see.js';
 import {MOST, annotate, placesOf, arrange, matches, alike, fingerprint, settle, adopt, refit, cleanConfig} from './configs.js';
 import {configurator} from './configure.js';
 import {picker} from './picker.js';
@@ -106,11 +107,12 @@ const alsoAsked = (it, pal) => { const want = asked.fitting(pal), auto = autoOf(
 async function keepImage(blob, wide = 280, known = true) {
   const d = await digest(blob), f = {id: uid(), blob: d.blob, at: Date.now()};
   await store.put('blobs', f); blobs.set(f.id, f.blob); urls.set(f.id, Promise.resolve(URL.createObjectURL(f.blob)));
-  const sure = known ? d.sure.slice(0, MAX) : [], it = putTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal, named: true}, {tags: sure, auto: sure});
+  readSoon(); const sure = known ? d.sure.slice(0, MAX) : [], it = putTags({id: uid(), type: 'image', src: f.id, w: wide, h: Math.round(wide / d.r), r: d.r, pal: d.pal, named: true}, {tags: sure, auto: sure});
   return known ? alsoAsked(it, d.fine) : it;
 }
 /** Images an AI app added arrive as plain files. Pulls their colors, and lightens the heavy ones for next time. */
 async function finishImages(b) {
+  readSoon();
   for (const it of b.items.filter(i => i.type === 'image' && !i.pal)) try {
     if (!await urlFor(it.src)) continue;
     const old = blobs.get(it.src), {blob, r, pal, fine} = await digest(old);
@@ -120,6 +122,16 @@ async function finishImages(b) {
     now.r = r; now.pal = pal; now.auto ||= []; alsoAsked(now, fine); fold(b, [now]); nameColors(b); if (b === board) render();
     persist(b); cloud?.push();
   } catch { /* An image that can't be read stays as it is. */ }
+}
+
+/** A picture's file, for see.js to look at. A drawing is painted first, because its reader can't open those. */
+async function pictureOf(src) { if (!await urlFor(src)) return null; const b = blobs.get(src); return b.type.startsWith('image/svg') ? (await digest(b)).blob : b; }
+/** Reads new pictures on the open board while nobody waits, for people who downloaded what that takes. Searching for a word is quick then. */
+let readT = 0;
+function readSoon() {
+  clearTimeout(readT); readT = setTimeout(async () => {
+    try { if (await see.here()) await see.look(board.items.filter(i => i.type === 'image').map(i => ({id: i.src, blob: () => pictureOf(i.src)})), {few: true}); } catch { /* It is tried again when someone searches. */ }
+  }, 4000);
 }
 
 /* ---------- Tags ---------- */
@@ -622,12 +634,17 @@ const org = organizer({
       Things that already have it are left alone. Returns {n, on, full, blind}: how many got it, on how many boards, and how many were full or can't be looked at. */
   async everywhere(tag, by, was, busy) {
     const is = t => t.toLowerCase() === tag.toLowerCase(), lacks = i => !(i.tags || []).some(is) || autoOf(i).some(is); // one the page put there itself becomes theirs
-    const test = judge(by), all = boards.flatMap(b => b.items.filter(i => !i.head && lacks(i)).map(i => ({b: b.id, id: i.id, i}))), hits = new Set(); let blind = 0, full = 0, n = 0, done = 0;
+    const test = judge(by), all = boards.flatMap(b => b.items.filter(i => !i.head && lacks(i)).map(i => ({b: b.id, id: i.id, i}))), hits = new Set(); let blind = 0, done = 0;
     for (const {i, id} of all) {
       if (i.type === 'image' || i.type === 'color') { const pal = await tintsOf(i); if (!pal) blind++; else if (test(pal)) hits.add(id); }
       else if (i.type === 'pin' || i.type === 'figma') blind++;
       busy?.(++done, all.length);
     }
+    return {...this.give(tag, hits, was), blind};
+  },
+  /** Adds a tag to the things with these ids, on any board, as one undo step. It counts as the person's own. Returns {n, on, full}. */
+  give(tag, hits, was) {
+    const is = t => t.toLowerCase() === tag.toLowerCase(), lacks = i => !(i.tags || []).some(is) || autoOf(i).some(is); let n = 0, full = 0;
     // Looking takes a moment, so what is on the boards by now is what counts.
     const before = snap(), others = [], on = new Set();
     for (const b of boards) {
@@ -637,7 +654,7 @@ const org = organizer({
       if (b === board) for (const i of room) putTags(i, own(i)); else others.push({board: b.id, tags: room.map(i => [i.id, own(i)])});
     }
     remember(before, elsewhere(others), was); if (focus && !focus.edited) focus.before = snap(); changed();
-    return {n, on: on.size, full, blind};
+    return {n, on: on.size, full};
   },
   /** Puts a note on a group. It sits on the heading, and in every configuration that has the group. */
   write(group, text, first) {
@@ -646,6 +663,7 @@ const org = organizer({
     write(head, text); if (board.configs) board.configs = board.configs.map(c => annotate(c, group, head.about)); changed();
   },
   show(i) { const it = byId(i.id); if (!it) return; if (!inView(it)) fit(0, [it]); openItem(it); },
+  pictureOf, urlFor,
   signedIn: () => !!user, connect: () => openDialog(),
   look: (items, all) => { if (all ? !items.every(inView) : items.length && !items.some(inView)) all ? fit() : fit(0, items); },
 });
@@ -791,6 +809,8 @@ function readSwitches() {
 for (const p of document.querySelectorAll('[data-switch]')) p.onclick = e => { if (!e.target.value) return; try { localStorage.setItem('mudbard-' + p.dataset.switch, e.target.value); } catch {} readSwitches(); };
 addEventListener('storage', e => { if (e.key?.startsWith('mudbard-auto') || e.key === 'mudbard-snap') readSwitches(); }); // changed in another tab
 readSwitches();
+onPage('settings', async () => { $('seeingRow').hidden = !await see.here(); });
+$('unsee').onclick = async () => { await see.remove(); $('seeingRow').hidden = true; toast('Removed. Your tags stay as they are.'); $('settingsTitle').focus(); };
 
 /* ---------- Focus view ---------- */
 let focus = null; // {it, hero, spots, ask, tray, input, chips, fits, foot, mode, guess}. mode: which button under the item is open, 'tag', 'note', 'style', 'group' or none
@@ -1401,6 +1421,6 @@ let last = null, seen = false; try { last = localStorage.getItem('mudbard'); see
 if (boards.length && (seen || localStorage.getItem('mudbard-user'))) show(boards.find(b => b.id === last) || boards[0]); else await sampleBoard();
 try { localStorage.setItem('mudbard-seed', SEED); } catch {}
 if (!store.persistent) toast('This browser isn’t saving boards, so they’ll be gone when you close the page.');
-store.sweep().catch(() => {});
+store.sweep().catch(() => {}); see.prune(new Set(boards.flatMap(b => b.items.map(i => i.src).filter(Boolean))));
 startPages(() => { zenMode(false); if (focus) closeFocus(true); stopAct(true); drawer(''); hideToast(); if ($('nav').classList.contains('open')) $('toggle').click(); for (const d of document.querySelectorAll('dialog[open]')) d.close(); });
 resume();

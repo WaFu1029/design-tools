@@ -2,6 +2,7 @@
 // that tag or group whatever is selected.
 import {MAX, LONG, low, tidyGroup, hasTag, tagsOn, groupsOn, swapTag, join, leave, renameGroup, ungroup, tidy} from './groups.js';
 import {judge, asked, request} from './everywhere.js';
+import * as see from './see.js';
 import {looksOf, shownTags, autoGroups, showing} from './auto.js';
 
 const $ = id => document.getElementById(id);
@@ -19,7 +20,7 @@ const made = {
 };
 
 /**
- * page: {board(), boards(), sel, uid, spot, cleanTags, setTags, changed(), change(run), retag(edit, was), everywhere(tag, by, was, busy), signedIn(), connect(), toast, undo, open(board), look(items, all), center(), close(which), write(group, text, first), show(item)}
+ * page: {board(), boards(), sel, uid, spot, cleanTags, setTags, changed(), change(run), retag(edit, was), everywhere(tag, by, was, busy), give(tag, ids), pictureOf(src), urlFor(src), signedIn(), connect(), toast, undo, open(board), look(items, all), center(), close(which), write(group, text, first), show(item)}
  * look moves the view when none of the items can be seen, or with `all`, when any of them can't.
  * write puts a note on a group, with `first` for the first letter since the field was entered, and show opens a thing or a group.
  * change runs an edit of this board as one undo step, and retag does the same for tags on every board.
@@ -27,7 +28,7 @@ const made = {
 export function organizer(page) {
   const panel = $('panel'), find = $('findTag'), list = $('lists');
   const blank = () => ({tags: new Set(), none: false, group: null, auto: null, any: false}); // group: null is any, '' is things in no group. auto: an automatic group's name
-  let on = blank(), edit = null, drawn = '', autos = [], ask = ''; // ask: the tag an AI app is needed for
+  let on = blank(), edit = null, drawn = '', autos = [], ask = '', hunt = null; // ask: the tag an AI app is needed for. hunt: the word pictures are being suggested for
   const items = () => page.board().items, open = () => !panel.hidden;
   const active = () => on.tags.size > 0 || on.none || on.group !== null || on.auto !== null;
   /** Works out the automatic groups again, and lets go of one that is gone. */
@@ -58,10 +59,10 @@ export function organizer(page) {
     const was = asked.list; asked.drop(name); const n = page.retag(tags => swapTag(tags, name), was); made.swap(name); on.tags.delete(low(name));
     page.changed(); page.toast(n ? `“${name}” taken off ${things(n)}.` : `“${name}” deleted.`, n ? undoable : null);
   }
-  /** Puts a tag on everything it fits, on every board. The page judges colors itself. Anything else takes an AI app that can look. */
+  /** Puts a tag on everything it fits, on every board. Colors are sure enough to do that. For any other word it only suggests pictures. */
   let looking = false;
   async function everywhere(name) {
-    const by = asked.of(name)?.by || name; if (!judge(by)) { ask = name; draw(true); list.querySelector('.byai button')?.focus(); return; }
+    const by = asked.of(name)?.by || name; if (!judge(by)) return void seek(name);
     if (looking) return; looking = true;
     const was = asked.list; let told = performance.now();
     try {
@@ -71,10 +72,88 @@ export function organizer(page) {
         full && `${things(full)} already had ${MAX} tags.`, blind && `${things(blind)} couldn’t be looked at.`].filter(Boolean).join(' '), undoable);
     } finally { looking = false; draw(true); }
   }
-  /** What to do for a tag the page can't judge: a request to paste into an AI app. */
+  /* Suggesting pictures for a word. hunt: {name, at, cards, skipped, got, all, near}. at: what the box shows, one of
+     'offer' (the download), 'getting', 'reading', 'cards', 'none', 'unknown' (the word) and 'broken'. */
+  const skipped = new Map(); // by word: pictures someone said no to, until the page closes
+  /** Every picture on every board, once each, with where it is. */
+  const pictures = () => { const m = new Map(); for (const b of page.boards()) for (const i of b.items) if (i.type === 'image') { const p = m.get(i.src); p ? p.at.push({b, i}) : m.set(i.src, {id: i.src, blob: () => page.pictureOf(i.src), at: [{b, i}]}); } return m; };
+  const blind = () => page.boards().reduce((n, b) => n + b.items.filter(i => i.type === 'pin' || i.type === 'figma').length, 0);
+  const hasIt = (id, name) => !!pictures().get(id)?.at.some(({i}) => hasTag(i, name));
+  const hasAny = name => page.boards().some(b => b.items.some(i => hasTag(i, name)));
+  async function seek(name) {
+    const h = hunt = {name, at: see.able ? 'reading' : 'broken', cards: [], got: 0, all: 0, near: null, first: true}; ask = ''; draw(true); refocus();
+    if (!see.able) return;
+    if (!await see.here()) { if (hunt === h) { h.at = 'offer'; draw(true); refocus(); } return; }
+    run(h);
+  }
+  async function fetchIt(h) {
+    h.at = 'getting'; h.got = 0; draw(true); refocus(); let told = 0;
+    try { await see.download(n => { if (performance.now() - told > 200) { told = performance.now(); h.got = n / 1e6; if (hunt === h) tell(h); } }); } catch (e) { console.warn(e); if (hunt === h) { h.at = 'offline'; draw(true); refocus(); } return; }
+    if (hunt === h) run(h);
+  }
+  async function run(h) {
+    h.at = 'reading'; draw(true); refocus();
+    try {
+      h.word = await see.meaning(h.name); if (hunt !== h) return;
+      if (!h.word) { h.at = 'unknown'; draw(true); refocus(); return; }
+      const {closer} = await see.look([...pictures().values()], {busy: (n, all) => { h.got = n; h.all = all; if (hunt === h) tell(h); }, closerBusy: (n, all) => { h.near = n < all ? [n, all] : null; if (hunt === h) tell(h); }});
+      closer.then(() => { h.near = null; if (hunt === h && h.at === 'none') more(h); }, () => { h.near = null; if (hunt === h) tell(h); });
+      if (hunt === h) more(h);
+    } catch (e) { console.warn(e); if (hunt === h) { h.at = e.message === 'Failed to fetch' || e.name === 'TypeError' ? 'offline' : 'broken'; draw(true); refocus(); } }
+  }
+  /** The next three. What has the tag already, or got a no, says what else is like it. */
+  function more(h) {
+    const all = pictures(), k = low(h.name), no = skipped.get(k) || new Set(), has = p => p.at.some(({i}) => hasTag(i, h.name)), yes = [...all.values()].filter(has).map(p => p.id);
+    const free = [...all.values()].filter(p => !has(p) && !no.has(p.id) && p.at.some(({i}) => shownTags(i).length < MAX)).map(p => p.id);
+    const three = see.rank(free, h.word, yes, [...no], h.first ? -Infinity : undefined).slice(0, 3); // the first three always show, however unsure
+    h.unsure = h.first && !yes.length && three[0]?.score < see.SURE; h.cards = three.map(({id}) => ({id, said: ''})); if (three.length) h.first = false;
+    h.at = h.cards.length ? 'cards' : 'none'; draw(true); refocus();
+  }
+  function say(h, card, yes) {
+    const k = low(h.name), p = pictures().get(card.id);
+    if (yes) { const ids = new Set(p?.at.map(({i}) => i.id)); card.said = 'yes'; page.give(h.name, ids); page.toast(`“${h.name}” added.`, undoable); }
+    else { card.said = 'no'; if (!skipped.has(k)) skipped.set(k, new Set()); skipped.get(k).add(card.id); }
+    if (h.cards.every(c => c.said)) return more(h);
+    draw(true); refocus();
+  }
+  /** Says yes to every suggestion still waiting, as one undo step, and closes the box. */
+  function addRest(h) {
+    const all = pictures(), rest = h.cards.filter(c => !c.said), ids = new Set(rest.flatMap(c => all.get(c.id)?.at.map(({i}) => i.id) || []));
+    page.give(h.name, ids); hunt = null; draw(true); find.focus(); page.toast(`“${h.name}” added to ${rest.length} ${rest.length === 1 ? 'picture' : 'pictures'}.`, undoable);
+  }
+  const refocus = () => { const b = list.querySelector('.byai :is(.card:not(.said) button.yes,.tools button)'); b?.focus({preventScroll: true}); };
+  /** The line that counts. It changes on its own, without drawing the box again. */
+  const line = h => h.at === 'getting' ? `Downloading: ${Math.round(h.got)} of ${see.SIZE} MB.` : h.at === 'reading' ? (h.all ? `Looking at your pictures: ${h.got} of ${h.all}.` : 'Getting ready to look at your pictures.') : h.near ? `Still looking closer: ${h.near[0]} of ${h.near[1]} pictures. More can turn up.` : '';
+  function tell(h) { const p = list.querySelector('.count'); if (p) { p.textContent = line(h); p.hidden = !p.textContent; } }
+  function hunting() {
+    const h = hunt, box = el('div', 'byai'), tools = el('div', 'tools'), end = () => { hunt = null; draw(true); find.focus(); }, p = t => box.append(el('p', '', t)), count = el('p', 'count'), ai = () => { hunt = null; ask = h.name; draw(true); refocus(); };
+    const said = c => c.said === 'yes' && !hasIt(c.id, h.name) ? c.said = '' : c.said; // undone since
+    count.setAttribute('role', 'status'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', `Pictures that may fit ${h.name}`);
+    if (h.at === 'offer') { p(`Müdbard can look through your pictures for “${h.name}”, or any other word. It needs a ${see.SIZE} MB download, once. After that it works on this device, and your pictures aren’t sent anywhere.`); tools.append(btn('', 'Download', () => fetchIt(h)), btn('', 'Use an AI app', ai)); }
+    else if (h.at === 'offline') { p('The download didn’t finish. Check your connection, then try again. It carries on where it stopped.'); tools.append(btn('', 'Try again', async () => await see.here() ? run(h) : fetchIt(h)), btn('', 'Use an AI app', ai)); }
+    else if (h.at === 'broken') { p('This browser can’t look through pictures by itself. An AI app can do it instead.'); tools.append(btn('', 'Use an AI app', ai)); }
+    else if (h.at === 'unknown') { p(`Müdbard doesn’t know “${h.name}”. Try a more common word, or ask an AI app.`); tools.append(btn('', 'Use an AI app', ai)); }
+    else if (h.at === 'none') { const b = blind(); p([h.first ? `Nothing ${skipped.get(low(h.name))?.size || hasAny(h.name) ? 'else ' : ''}seems to fit “${h.name}”.` : `That’s everything that seems to fit “${h.name}”.`, b && 'Pins and Figma frames can’t be looked at.'].filter(Boolean).join(' ')); }
+    else if (h.at === 'cards') {
+      p(h.unsure ? `Nothing clearly fits “${h.name}”. These come closest.` : `Does “${h.name}” fit?`); const row = el('div', 'cards'); box.append(row);
+      row.append(...h.cards.map((c, n) => {
+        const at = pictures().get(c.id)?.at || [], on = at.find(({b}) => b === page.board()) || at[0], card = el('div', 'card' + (said(c) ? ' said' : '')), name = on?.i.title || `Suggestion ${n + 1}`;
+        const pic = btn('pic', null, () => { if (!on) return; if (on.b !== page.board()) page.open(on.b); page.show(on.i); }); pic.setAttribute('aria-label', `Open ${name}`); pic.title = on && on.b !== page.board() ? `On ${on.b.name}` : 'Open'; pic.dataset.k = `pic:${c.id}`;
+        const img = el('img'); img.alt = ''; img.draggable = false; pic.append(img); page.urlFor(c.id).then(u => { if (u) img.src = u; }); card.append(pic);
+        if (c.said) card.append(el('span', 'verdict', c.said === 'yes' ? 'Added' : 'Skipped'));
+        else { const y = btn('yes', 'Add', () => say(h, c, true)), x = btn('', 'Skip', () => say(h, c, false)); y.setAttribute('aria-label', `Add ${h.name} to ${name}`); x.setAttribute('aria-label', `Skip ${name}`); y.dataset.k = `yes:${c.id}`; x.dataset.k = `no:${c.id}`; const d = el('div', 'yn'); d.append(y, x); card.append(d); }
+        return card;
+      }));
+    }
+    count.textContent = line(h); count.hidden = !count.textContent; box.append(count);
+    const left = h.at === 'cards' ? h.cards.filter(c => !c.said).length : 0;
+    if (left) { const b = btn('go2', left === h.cards.length && left > 1 ? `Add all ${left}` : left > 1 ? `Add other ${left}` : 'Add last one', () => addRest(h)); b.title = `Add “${h.name}” to what’s left here, and finish`; tools.append(b); }
+    tools.append(btn('', h.at === 'none' ? 'Done' : 'Close', end)); box.append(tools); box.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); end(); } }; return box;
+  }
+  /** What an AI app needs to be asked: a request to paste into it. */
   function asking() {
     const box = el('div', 'byai'), tools = el('div', 'tools'), end = () => { ask = ''; draw(true); find.focus(); }, name = ask;
-    box.append(el('p', '', page.signedIn() ? `Müdbard can only judge colors by itself. For “${name}”, an AI app you’ve connected can look at every picture. Copy this request and paste it there.` : `Müdbard can only judge colors by itself. For “${name}”, sign in and connect an AI app you use. It can look at every picture and tag the ones that fit.`));
+    box.append(el('p', '', page.signedIn() ? `An AI app you’ve connected can look at every picture and tag the ones that fit “${name}”. Copy this request and paste it there.` : `Sign in and connect an AI app you use. It can look at every picture and tag the ones that fit “${name}”.`));
     if (page.signedIn()) tools.append(btn('', 'Copy request', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(request(name)); b.textContent = 'Copied'; } catch { page.toast('The request couldn’t be copied. Allow clipboard access, then try again.'); } }), btn('', 'Connect AI', page.connect));
     else tools.append(btn('', 'Sign in', page.connect));
     tools.append(btn('', 'Close', end)); box.append(tools); box.onkeydown = e => { if (e.key === 'Escape') { e.stopPropagation(); end(); } }; return box;
@@ -140,7 +219,7 @@ export function organizer(page) {
       btn('', 'Line up', () => { page.change(b => { b.items = tidy(b.items, name); }); page.toast(`“${name}” lined up.`, undoable); }),
       btn('', 'Ungroup', () => { edit = null; if (on.group === name) on.group = null; page.change(b => { b.items = ungroup(b.items, name); }); page.toast(`“${name}” ungrouped. Its things are still on the board.`, undoable); }));
     else {
-      const all = btn('', 'Find more', () => { edit = null; everywhere(name); }); all.title = `Add “${name}” to everything it fits, on every board`; tools.append(all);
+      const all = btn('', 'Find more', () => { edit = null; everywhere(name); }); all.title = `Find what else fits “${name}”, on every board`; tools.append(all);
       if (asked.of(name)) { const b = btn('', 'Stop adding', () => { asked.drop(name); edit = null; draw(true); page.toast(`New things won’t get “${name}” by themselves.`); }); b.title = `New things that fit get “${name}” by themselves`; tools.append(b); }
     }
     if (kind === 'tag') tools.append(btn('', 'Delete tag', () => { edit = null; deleteTag(name); }));
@@ -169,20 +248,20 @@ export function organizer(page) {
     if (edit && !(edit.kind === 'tag' ? tags : groups).some(x => x.name === edit.name)) edit = null;
     const all = items().filter(i => !i.head), bare = all.filter(i => !shownTags(i).length).length, loose = all.filter(i => !i.group).length, hits = count(), q = low(find.value.trim()), notes = notesWith(q);
     if (on.none && !bare) on.none = false; if (on.group === '' && !loose) on.group = null;
-    const key = JSON.stringify([tags.map(t => [t.name, t.n, t.on?.id]), groups.map(g => [g.name, g.n, edit?.kind === 'group' && edit.name === g.name ? '' : g.head?.about]), notes.map(x => [x.i.id, x.text, x.i.group]), autos.map(g => [g.name, g.ids.size]), on.auto, bare, loose, all.length, hits, [...on.tags], on.none, on.group, on.any, edit?.kind, edit?.name, q, page.sel.size, ask, ask && page.signedIn()]);
+    const key = JSON.stringify([tags.map(t => [t.name, t.n, t.on?.id]), groups.map(g => [g.name, g.n, edit?.kind === 'group' && edit.name === g.name ? '' : g.head?.about]), notes.map(x => [x.i.id, x.text, x.i.group]), autos.map(g => [g.name, g.ids.size]), on.auto, bare, loose, all.length, hits, [...on.tags], on.none, on.group, on.any, edit?.kind, edit?.name, q, page.sel.size, ask, ask && page.signedIn(), hunt && [hunt.name, hunt.at, hunt.cards.map(c => [c.id, c.said, hasIt(c.id, hunt.name)])]]);
     if (key === drawn && !force) { // typing a note doesn't draw the list again, but an undo or another device can change one that's open
       const t = list.querySelector('.edit textarea'); if (t && t !== document.activeElement) t.value = aboutOf(edit.name); return;
     }
     drawn = key; const write = ['edit', 'about'];
     const at = list.contains(document.activeElement) ? document.activeElement.dataset.k : null, caret = write.includes(at) ? document.activeElement.selectionStart : 0, top = list.scrollTop, parts = [];
     const match = x => !q || low(x.name).includes(q), section = (title, rows) => { const s = el('section'), u = el('ul'); u.append(...rows); s.append(el('h2', '', title), u); parts.push(s); };
-    if (ask) parts.push(asking());
+    if (hunt) parts.push(hunting()); else if (ask) parts.push(asking());
     if (q) {
       const v = find.value.trim(), t = page.cleanTags([v])[0], g = tidyGroup(v), make = [], n = items().filter(i => page.sel.has(i.id) && !i.head).length;
       const mk = (text, run) => { const li = el('li'); li.append(btn('pickable', text, () => { find.value = ''; run(); draw(true); find.focus(); })); make.push(li); };
       if (t && !tags.some(x => low(x.name) === low(t))) mk(`New tag “${t}”`, () => { made.add(t); });
       const known = t && tags.find(x => low(x.name) === low(t))?.name || t;
-      if (t) mk(judge(asked.of(known)?.by || known) ? `Add “${known}” to everything it fits` : `Find what fits “${known}” with AI`, () => { made.add(known); everywhere(known); });
+      if (t) mk(judge(asked.of(known)?.by || known) ? `Add “${known}” to everything it fits` : `Find what fits “${known}”`, () => everywhere(known));
       if (g && !groups.some(x => low(x.name) === low(g))) mk(n ? `Group ${things(n)} as “${g}”` : `New group “${g}”`, () => newGroup(g));
       if (make.length) { const u = el('ul'); u.append(...make); parts.push(u); }
     }
@@ -201,7 +280,7 @@ export function organizer(page) {
     $('groupFound').hidden = !on.tags.size && on.auto === null; $('groupFound').disabled = !hits;
     $('match').hidden = on.tags.size < 2; for (const b of $('match').querySelectorAll('button')) b.setAttribute('aria-pressed', (b.value === 'any') === on.any);
   }
-  find.oninput = () => { ask = ''; draw(); };
+  find.oninput = () => { ask = ''; hunt = null; draw(); };
   find.onkeydown = e => { if (e.key === 'Escape') { if (find.value) { find.value = ''; draw(); } else { toggle(false); $('organize').focus(); } } else if (e.key === 'Enter') { e.preventDefault(); if (find.value.trim()) list.querySelector('.pickable')?.click(); } };
   $('match').onclick = e => { if (e.target.value) { on.any = e.target.value === 'any'; again(); } };
   $('selectFound').onclick = () => { const s = items().filter(i => !i.head && passes(i)); page.sel.clear(); s.forEach(i => page.sel.add(i.id)); clear(); };
@@ -356,6 +435,6 @@ export function organizer(page) {
     /** Opens the panel with only one tag or group let through. */
     only(kind, name) { if (!open()) toggle(true); on = blank(); find.value = ''; if (kind === 'group') on.group = name; else on.tags.add(low(name)); again(); peek(); },
     keep: t => made.add(t),
-    forget: () => { made.clear(); asked.clear(); },
+    forget: () => { made.clear(); asked.clear(); skipped.clear(); hunt = null; },
   };
 }
