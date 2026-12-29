@@ -5,7 +5,7 @@ import {pull, inkOn, inkOf, lch, family, HUES} from './color.js';
 import {firstBoard, sample} from './samples.js';
 import {related, ideas, crowded} from './related.js';
 import {looksOf, shownTags, autoOf, byHand, showing} from './auto.js';
-import {MAX, KEEP, LONG, most, areas, within, touch, hasTag, groupsOn, prune, swapTag, join, leave, heading, tidyGroup} from './groups.js';
+import {MAX, KEEP, LONG, most, areas, within, touch, hasTag, groupsOn, prune, swapTag, join, leave, heading, tidyGroup, nextName, regrouped} from './groups.js';
 import {holding, targets, nudge, stretch, guides} from './snap.js';
 import {organizer} from './organize.js';
 import {judge, asked} from './everywhere.js';
@@ -223,7 +223,7 @@ function regroup(a) {
   }
   if (!n) return; board.items = prune(board.items, was);
   const names = l => [...l].map(g => `“${g}”`).join(', '), it = n === 1 ? 'It’s' : 'They’re';
-  toast(into.size ? `${it} in ${names(into)} now.` : `Taken out of ${names(out)}.`, {label: 'Undo', run: undo});
+  if (into.size || !a.copy) toast(into.size ? `${it} in ${names(into)} now.` : `Taken out of ${names(out)}.`, {label: 'Undo', run: undo});
 }
 let viewT = 0;
 function drawView() {
@@ -351,8 +351,8 @@ function remove() {
 const fingers = new Map(); let act = null, tool = 'select', space = false;
 function setTool(t) { tool = t; canvas.classList.toggle('lasso', t === 'lasso'); for (const id of ['select', 'lasso']) $(id).setAttribute('aria-pressed', id === t); addMenu(false); }
 function stopAct(undoIt) {
-  if (act?.moved && undoIt && act.before) { board.items = JSON.parse(act.before); render(); }
-  const had = act?.areas; act = null; guide(); if (had && undoIt) render(); $('loop').toggleAttribute('hidden', true); canvas.classList.remove('pan');
+  if (act?.moved && undoIt && act.before) { if (act.copy) { sel.clear(); for (const id of act.held.keys()) sel.add(id); } board.items = JSON.parse(act.before); render(); }
+  const had = act?.areas; act = null; guide(); if (had && undoIt) render(); $('loop').toggleAttribute('hidden', true); canvas.classList.remove('pan', 'copying');
 }
 const span = () => { const [a, b] = [...fingers.values()]; return {x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1}; };
 canvas.addEventListener('pointerdown', e => {
@@ -380,17 +380,12 @@ canvas.addEventListener('pointermove', e => {
       if (focus?.edited) step(() => {}); // what was typed before a drag is its own undo step
       if (!sel.has(act.id) || act.k === 'size') { if (!act.shift) sel.clear(); sel.add(act.id); }
       if (act.k === 'move') hold();
-      const on = i => sel.has(i.id); board.items = [...board.items.filter(i => !on(i)), ...board.items.filter(on)]; // what you hold is on top
-      act.from = new Map(board.items.filter(on).map(i => [i.id, {x: i.x, y: i.y}])); render();
+      act.order = new Map(board.items.map((i, n) => [i.id, n])); const on = i => sel.has(i.id); board.items = [...board.items.filter(i => !on(i)), ...board.items.filter(on)]; // what you hold is on top
+      act.from = act.held = new Map(board.items.filter(on).map(i => [i.id, {x: i.x, y: i.y}])); render();
     }
   }
   if (act.k === 'pan') { view.x = act.vx + dx; view.y = act.vy + dy; drawView(); }
-  else if (act.k === 'move') { for (const [id, p] of act.from) { const i = byId(id); if (i) { i.x = Math.round(p.x + dx / view.z); i.y = Math.round(p.y + dy / view.z); } }
-    snapMove(e);
-    const all = areas(board.items), i = byId(act.id), x = i.x + i.w / 2, y = i.y + i.h / 2, own = i.group && act.areas.get(i.group);
-    for (const g of act.whole) if (all.has(g)) act.areas.set(g, all.get(g));
-    act.over = act.whole.has(i.group) || (own && within(own, x, y)) ? null : groupAt(x, y, act.areas, i.group); render();
-  }
+  else if (act.k === 'move') carry(e);
   else if (act.k === 'size') {
     const i = byId(act.id); if (!i) return; const free = !['image', 'type', 'pin'].includes(i.type), [w, h] = snapSize(e, i, act.w + dx / view.z, act.h + dy / view.z, free);
     if (!free) { const f = clamp(Math.max(w / act.w, h / act.h), 40 / Math.min(act.w, act.h), 2e4 / Math.max(act.w, act.h)); i.w = Math.round(act.w * f); i.h = Math.round(act.h * f); if (act.size) i.size = clamp(act.size * f, 4, 2000); }
@@ -398,6 +393,35 @@ canvas.addEventListener('pointermove', e => {
     if (act.near) guide(guides(holding([i], new Set()), act.near, true)); render();
   } else if (act.k === 'lasso') { act.pts.push([e.clientX, e.clientY]); $('loop').toggleAttribute('hidden', false); $('loop').firstElementChild.setAttribute('d', 'M' + act.pts.map(p => p.join(' ')).join('L') + 'Z'); }
 });
+/** Moves what is held to where the pointer is. */
+function carry(e) {
+  act.last = {clientX: e.clientX, clientY: e.clientY}; copying(e.altKey); const dx = e.clientX - act.sx, dy = e.clientY - act.sy;
+  for (const [id, p] of act.from) { const i = byId(id); if (i) { i.x = Math.round(p.x + dx / view.z); i.y = Math.round(p.y + dy / view.z); } }
+  snapMove(e);
+  const all = areas(board.items), i = byId(act.id); if (!i) return render(); const x = i.x + i.w / 2, y = i.y + i.h / 2, own = i.group && act.areas.get(i.group);
+  for (const g of act.whole) if (all.has(g)) act.areas.set(g, all.get(g));
+  act.over = act.whole.has(i.group) || (own && within(own, x, y)) ? null : groupAt(x, y, act.areas, i.group); render();
+}
+/** With Alt (Option) held, a drag moves copies and what they were made from stays put. It can be pressed or let go at any point of the drag.
+    A group held by its heading is copied as a new group; other copies start out in the group of what they came from. */
+function copying(on) {
+  if (on === !!act.copy) return; act.copy = on; canvas.classList.toggle('copying', on); act.areas = new Map(act.start);
+  if (!act.made) {
+    const taken = [...board.items.map(i => i.group), ...(board.configs || []).flatMap(c => c.places.map(p => p[5]))].filter(Boolean), names = new Map();
+    for (const g of act.heads) { const n = nextName(g, taken); names.set(g, n); taken.push(n); }
+    act.made = new Map(board.items.filter(i => act.held.has(i.id) && (!i.head || names.has(i.group))).map(i => { const c = {...structuredClone(i), id: uid()}, g = names.get(i.group); return [i.id, g ? regrouped(c, g) : c]; }));
+    act.mine = {id: act.id, whole: act.whole, names: new Set(names.values())};
+  }
+  const {made, held, order, mine} = act, copies = [...made.values()], ids = new Set(copies.map(i => i.id)), rest = board.items.filter(i => !ids.has(i.id));
+  if (on) {
+    for (const i of rest) if (held.has(i.id)) Object.assign(i, held.get(i.id));
+    board.items = [...rest.sort((a, b) => (order.get(a.id) ?? Infinity) - (order.get(b.id) ?? Infinity) || 0), ...copies];
+    act.from = new Map([...made].map(([id, c]) => [c.id, held.get(id)])); act.id = made.get(mine.id).id; act.whole = mine.names;
+    const lit = org.shown(); if (lit && copies.some(i => !lit.has(i.id))) org.clear(); // a copied group isn't in the group someone filtered by
+  } else { board.items = [...rest.filter(i => !held.has(i.id)), ...rest.filter(i => held.has(i.id))]; act.from = held; act.id = mine.id; act.whole = mine.whole; }
+  sel.clear(); for (const id of act.from.keys()) sel.add(id);
+}
+for (const k of ['keydown', 'keyup']) addEventListener(k, e => { if (e.key !== 'Alt' || act?.k !== 'move' || !act.from) return; e.preventDefault(); if (!e.repeat) carry({...act.last, altKey: k === 'keydown', metaKey: e.metaKey, ctrlKey: e.ctrlKey}); });
 /* Snapping. Hold Cmd or Ctrl to place things freely, or turn it off in Settings. */
 let snaps = kept('mudbard-snap', 'on') !== 'off';
 const loose = e => !snaps || e.metaKey || e.ctrlKey;
@@ -430,7 +454,7 @@ function guide(g) {
 }
 /** Starts a drag. A heading brings its whole group, and so does every last thing in one. */
 function hold() {
-  act.whole = new Set(); act.areas = areas(board.items);
+  act.whole = new Set(); act.areas = areas(board.items); act.start = new Map(act.areas); act.heads = new Set(board.items.filter(i => i.head && sel.has(i.id)).map(i => i.group));
   for (const [g, {head}] of groupsOn(board.items)) {
     const own = board.items.filter(i => i.group === g && !i.head);
     if (head && sel.has(head.id) || own.length && own.every(i => sel.has(i.id))) { act.whole.add(g); own.forEach(i => sel.add(i.id)); if (head) sel.add(head.id); }
@@ -454,7 +478,7 @@ function up(e) {
     if (sel.size) setTool('select'); return render();
   }
   if (a.k === 'move' || a.k === 'size') {
-    if (a.moved) { remember(a.before); if (a.k === 'move') regroup(a); if (focus) { sel.clear(); focus.before = snap(); } return changed(); }
+    if (a.moved) { remember(a.before); if (a.k === 'move') regroup(a); if (a.copy) takeIn(board); if (focus) { sel.clear(); focus.before = snap(); } return changed(); }
     if (a.shift) { sel.has(a.id) ? sel.delete(a.id) : sel.add(a.id); return render(); }
     sel.clear(); render(); const it = byId(a.id); if (it && (!a.put || it.type === 'note')) openItem(it, {x: e.clientX, y: e.clientY}); // a click that finishes a note doesn't open a picture too
   } else if (!a.moved && a.empty) { if (focus?.place) closeFocus('click'); else if (sel.size) { sel.clear(); render(); } else if (zen && e.pointerType !== 'mouse') tellZen(); }

@@ -12,6 +12,14 @@ export const tidyGroup = s => s.replace(/\s+/g, ' ').trim().slice(0, 60).trim();
 export const hasTag = (i, tag) => shownTags(i).some(t => low(t) === low(tag));
 export const heading = (id, name) => ({id, ...HEAD, group: name, text: name, w: headWide(name), x: 0, y: 0});
 
+/** The heading or thing `i` put in the group `name`, as it is copied or renamed. */
+export const regrouped = (i, name) => { i.group = name; if (i.head) { i.text = name; i.w = Math.max(headWide(name) * i.size / HEAD.size, 4); } return i; };
+/** A free name for a copy of a group: “Marks” makes “Marks 2”, and “Marks 2” makes “Marks 3”. */
+export function nextName(name, taken) {
+  const used = new Set(taken.map(low)), [, stem, num] = name.match(/^(.*?)(?: (\d{1,4}))?$/);
+  for (let n = (+num || 1) + 1; ; n++) { const t = `${stem.slice(0, 59 - String(n).length).trim()} ${n}`; if (!used.has(low(t))) return t; }
+}
+
 /** Tags about to go on a thing, held to MAX, or to the `had` it already has if that's more. Someone's own come first, and the
     page's fill what room is left, the most telling first. */
 export function most({tags, auto}, had = 0) {
@@ -104,7 +112,7 @@ export function renameGroup(items, from, to, uid, spot) {
     items = join(items, ids, to, uid, spot).filter(i => !(i.head && i.group === from));
     const head = items.find(i => i.head && i.group === to); if (head && text) head.about = text; return items;
   }
-  for (const i of items) if (i.group === from) { i.group = to; if (i.head) { i.text = to; i.w = Math.max(headWide(to) * i.size / HEAD.size, 4); } }
+  for (const i of items) if (i.group === from) regrouped(i, to);
   return items;
 }
 /** Breaks up a group: its things stay where they are and its heading goes. */
